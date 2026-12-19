@@ -25,9 +25,8 @@ internal sealed class DellBackend : IChargeBackend
     public ProbeResult Probe()
     {
         Capabilities = BackendCapabilities.None;
-        AppleSmcBackend.IsAppleHardware(out string vendor);
-        if (!vendor.StartsWith("Dell", StringComparison.OrdinalIgnoreCase))
-            return ProbeResult.No("Not a Dell computer.", "Manufacturer: " + vendor);
+        if (!Platform.MachineInfo.IsDell)
+            return ProbeResult.No("Not a Dell computer.", "Manufacturer: " + Platform.MachineInfo.Describe());
         _cctk = CctkPaths.FirstOrDefault(File.Exists);
         if (_cctk is null)
             return ProbeResult.No("Dell detected. Install 'Dell Command | Configure' to enable charge thresholds.");

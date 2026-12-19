@@ -236,9 +236,10 @@ internal sealed class TrayApp : ApplicationContext
     {
         var sb = new StringBuilder();
         sb.AppendLine($"ChargeGuard {Application.ProductVersion}  {DateTime.Now}");
-        AppleSmcBackend.IsAppleHardware(out string vendor);
-        sb.AppendLine($"Machine: {vendor}");
+        sb.AppendLine($"Machine: {MachineInfo.Describe()}");
         sb.AppendLine($"Windows: {Environment.OSVersion}  admin={Admin.IsElevated}");
+        if (!Admin.IsElevated)
+            sb.AppendLine("NOTE: not running as administrator. Use 'Restart as administrator' in the tray menu and run the report again.");
         sb.AppendLine($"Battery: {BatteryReader.Read()}");
         sb.AppendLine($"Active backend: {_controller.Backend.DisplayName} [{_controller.Backend.Capabilities}]");
         sb.AppendLine();
@@ -248,7 +249,7 @@ internal sealed class TrayApp : ApplicationContext
             sb.AppendLine("   " + r.Result.Summary);
             foreach (var d in r.Result.Details) sb.AppendLine("   " + d);
         }
-        if (_controller.Backend is AppleSmcBackend || (vendor.StartsWith("Apple") && Admin.IsElevated))
+        if (_controller.Backend is AppleSmcBackend || (MachineInfo.IsApple && Admin.IsElevated))
         {
             using var probe = new AppleSmcBackend(new ChargeSettings());
             if (probe.Probe().Details.Count > 1)

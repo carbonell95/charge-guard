@@ -34,8 +34,8 @@ internal sealed class AppleSmcBackend : IChargeBackend
     public ProbeResult Probe()
     {
         Capabilities = BackendCapabilities.None;
-        if (!IsAppleHardware(out string vendor))
-            return ProbeResult.No("Not an Apple computer.", "Manufacturer: " + vendor);
+        if (!Platform.MachineInfo.IsApple)
+            return ProbeResult.No("Not an Apple computer.", "Manufacturer: " + Platform.MachineInfo.Describe());
 
         if (!Platform.Admin.IsElevated)
             return ProbeResult.No("Apple Mac detected. Restart ChargeGuard as administrator to probe the SMC.");
@@ -125,20 +125,6 @@ internal sealed class AppleSmcBackend : IChargeBackend
     }
 
     private static string Hex(byte[]? b) => b is null ? "?" : Convert.ToHexString(b);
-
-    internal static bool IsAppleHardware(out string vendor)
-    {
-        vendor = "unknown";
-        try
-        {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
-            vendor = (key?.GetValue("SystemManufacturer") as string ?? "unknown").Trim();
-            string product = key?.GetValue("SystemProductName") as string ?? "";
-            if (product.Length > 0) vendor += $" / {product}";
-        }
-        catch { }
-        return vendor.StartsWith("Apple", StringComparison.OrdinalIgnoreCase);
-    }
 
     public void Dispose() => _io?.Dispose();
 }
