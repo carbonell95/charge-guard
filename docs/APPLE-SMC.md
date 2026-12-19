@@ -1,0 +1,41 @@
+# Testing the Apple SMC backend on a Boot Camp Mac
+
+This only applies to Intel Macs **without** a T2 chip (2006-2017), e.g. the MacBook Pro 13" 2011.
+
+## 1. Read-only probe (safe)
+
+1. Download **InpOut32/x64** from highrez.co.uk and copy `x64\inpoutx64.dll` next to `ChargeGuard.exe`.
+   ChargeGuard does not ship it, on purpose.
+2. Right-click the tray icon → **Restart as administrator**.
+3. Right-click → **Diagnostics report…**
+
+The report lists every SMC key and, for the keys that matter, whether they exist:
+
+| Key | Meaning | What to look for |
+|---|---|---|
+| `BCLM` | Max charge level (firmware limit) | present → best case, firmware keeps 80 % |
+| `CH0B`, `CH0C` | Charge inhibit | present → ChargeGuard can run the 80/70 cycle itself |
+| `CH0I` | Adapter disable (run on battery while plugged) | present → "Run on battery while plugged in" menu item |
+| `B0RM`, `B0FC`, `BRSC` | Remaining/full capacity, relative charge | reading only |
+
+If the probe says **"no known charge-control key"**, this Mac cannot limit charging from software and ChargeGuard
+stays in manual mode. Please keep the report anyway: it documents the 2011 SMC.
+
+If Windows refuses the driver (*"A driver cannot load on this device"*), that is the vulnerable-driver blocklist or
+Memory Integrity doing its job. Do not turn those protections off just for this test.
+
+## 2. Experimental writes (only if keys were found)
+
+Tray menu → **Allow experimental SMC writes (Mac)**. ChargeGuard then:
+
+* writes `BCLM` = stop level (if present), or toggles `CH0B`/`CH0C` between `0x02` (hold) and `0x00` (charge);
+* reads every key back and logs the result to `%AppData%\ChargeGuard\chargeguard.log`;
+* restores `0x00` / `100` when it exits.
+
+Check that the charging LED on the MagSafe connector turns green at 80 % and that Windows shows
+"plugged in, not charging".
+
+### Undo
+
+An **SMC reset** clears everything ChargeGuard wrote: shut down, then hold **Shift + Ctrl + Option (Alt) + Power**
+for 10 seconds on the built-in keyboard, release, and power on.

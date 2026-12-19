@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ChargeGuard.App/ChargeGuard.App.csproj" />
+    <Project Path="src/ChargeGuard.Core/ChargeGuard.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ChargeGuard.Core.Tests/ChargeGuard.Core.Tests.csproj" />
+  </Folder>
+</Solution>
