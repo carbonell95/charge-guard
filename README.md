@@ -82,6 +82,8 @@ Each file has a `.sha256` next to it. ChargeGuard updates itself afterwards, so 
 
 Settings and logs live in `%AppData%\ChargeGuard\`. The interface is in English.
 
+📖 **[User guide](docs/USER-GUIDE.md)**: every menu option, the tray icons and how to read the diagnostics report.
+
 ### What works where
 
 | Laptop | How ChargeGuard controls charging | Status |
