@@ -9,7 +9,7 @@ internal static class CommandLine
 {
     /// <summary>
     /// --restore-defaults: put every controllable backend back to factory charging (Apple BCLM=100,
-    /// ASUS limit 100, Dell Standard) and remove the autostart task. Run by the uninstaller as admin.
+    /// ASUS limit 100, Dell Standard), remove the autostart task and show Windows' battery icon again. Run by the uninstaller as admin.
     /// </summary>
     public static int RestoreDefaults()
     {
@@ -29,6 +29,7 @@ internal static class CommandLine
             finally { b.Dispose(); }
         }
         try { AutoStart.Set(false); } catch { }
+        try { SystemBatteryIcon.SetHidden(false); } catch { }
         return 0;
     }
 }

@@ -47,6 +47,7 @@ internal sealed class TrayApp : ApplicationContext
         Tick();
         Log.Write($"started v{Updater.CurrentVersion} (admin={Admin.IsElevated}, backend={_controller.Backend.Id})");
         ApplyFirstRunDefaults();
+        if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(true);
         if (afterUpdate) Balloon("ChargeGuard updated", $"You are now on version {Updater.CurrentVersion}.");
         _ = CheckForUpdatesAsync(silent: true);
     }
@@ -165,10 +166,20 @@ internal sealed class TrayApp : ApplicationContext
         about.Click += (_, _) => Process.Start(new ProcessStartInfo($"https://github.com/{Updater.Repo}") { UseShellExecute = true });
         var openFolder = new ToolStripMenuItem("Open settings folder");
         openFolder.Click += (_, _) => Process.Start("explorer.exe", SettingsStore.Folder);
+        var hideWinIcon = new ToolStripMenuItem("Hide Windows battery icon while ChargeGuard runs") { Checked = _settings.HideWindowsBatteryIcon };
+        hideWinIcon.Click += (_, _) =>
+        {
+            _settings.HideWindowsBatteryIcon = !_settings.HideWindowsBatteryIcon;
+            hideWinIcon.Checked = _settings.HideWindowsBatteryIcon;
+            SettingsStore.Save(_settings);
+            SystemBatteryIcon.SetHidden(_settings.HideWindowsBatteryIcon);
+        };
         var exit = new ToolStripMenuItem("Exit");
-        exit.Click += (_, _) => ExitThread();
+        // Only a deliberate Exit brings the Windows icon back. Sign-out, updates and restarts as admin keep it
+        // hidden so Explorer is not restarted twice.
+        exit.Click += (_, _) => { if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(false); ExitThread(); };
 
-        menu.Items.AddRange([_update, diagnostics, tips, smcWrites, restore, autostart, _elevate, openFolder, about, new ToolStripSeparator(), exit]);
+        menu.Items.AddRange([_update, diagnostics, tips, smcWrites, restore, autostart, hideWinIcon, _elevate, openFolder, about, new ToolStripSeparator(), exit]);
         menu.Opening += (_, _) => RefreshChecks();
         _icon.ContextMenuStrip = menu;
         RefreshChecks();
