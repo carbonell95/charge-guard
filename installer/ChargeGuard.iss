@@ -51,7 +51,7 @@ Name: "inpout"; Description: "InpOut x64 port driver (only needed on Intel Macs 
 #endif
 
 [Tasks]
-Name: "autostart"; Description: "Start ChargeGuard with Windows (as administrator, no prompt)"; GroupDescription: "Startup:"
+Name: "autostart"; Description: "Start ChargeGuard with Windows (as administrator, no prompt) - recommended"; GroupDescription: "Startup:"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 
 [Files]

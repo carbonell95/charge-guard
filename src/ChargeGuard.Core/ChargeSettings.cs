@@ -40,6 +40,9 @@ public sealed class ChargeSettings
 
     public int PollSeconds { get; set; } = 30;
 
+    /// <summary>False until the app has applied first-run defaults (e.g. start with Windows).</summary>
+    public bool FirstRunDone { get; set; }
+
     public const int MinGap = 5;
 
     /// <summary>

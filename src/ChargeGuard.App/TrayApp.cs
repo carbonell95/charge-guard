@@ -46,6 +46,7 @@ internal sealed class TrayApp : ApplicationContext
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         Tick();
         Log.Write($"started v{Updater.CurrentVersion} (admin={Admin.IsElevated}, backend={_controller.Backend.Id})");
+        ApplyFirstRunDefaults();
         if (afterUpdate) Balloon("ChargeGuard updated", $"You are now on version {Updater.CurrentVersion}.");
         _ = CheckForUpdatesAsync(silent: true);
     }
@@ -158,6 +159,7 @@ internal sealed class TrayApp : ApplicationContext
         restore.Click += (_, _) => { _controller.Backend.RestoreDefaults(); SetMode(ChargeMode.Paused); };
         var autostart = new ToolStripMenuItem("Start with Windows (as administrator)") { Checked = AutoStart.IsEnabled };
         autostart.Click += (_, _) => { AutoStart.Set(!AutoStart.IsEnabled); autostart.Checked = AutoStart.IsEnabled; };
+        menu.Opening += (_, _) => autostart.Checked = AutoStart.IsEnabled;
         _elevate.Click += (_, _) => { if (Admin.RestartElevated()) ExitThread(); };
         var about = new ToolStripMenuItem($"About ChargeGuard {Updater.CurrentVersion} ({(InstallInfo.IsInstalled ? "installed" : "portable")})");
         about.Click += (_, _) => Process.Start(new ProcessStartInfo($"https://github.com/{Updater.Repo}") { UseShellExecute = true });
@@ -293,6 +295,26 @@ internal sealed class TrayApp : ApplicationContext
         Directory.CreateDirectory(SettingsStore.Folder);
         File.WriteAllText(path, sb.ToString());
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    /// <summary>
+    /// Start with Windows is on by default. The installer creates the logon task itself (checked by
+    /// default, so a user who unticks it is respected); the portable copy enables it on first run.
+    /// </summary>
+    private void ApplyFirstRunDefaults()
+    {
+        if (_settings.FirstRunDone) return;
+        try
+        {
+            if (!InstallInfo.IsInstalled && !AutoStart.IsEnabled)
+            {
+                AutoStart.Set(true);
+                Log.Write("first run: start with Windows enabled");
+            }
+        }
+        catch (Exception e) { Log.Write("first run autostart failed: " + e.Message); }
+        _settings.FirstRunDone = true;
+        SettingsStore.Save(_settings);
     }
 
     private async Task CheckForUpdatesAsync(bool silent)
