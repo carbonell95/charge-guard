@@ -27,24 +27,35 @@ internal static class SystemBatteryIcon
     public static void SetHidden(bool hidden)
     {
         if (IsHidden == hidden) return;
+        if (WritePolicy(hidden)) RestartExplorer();
+    }
+
+    /// <summary>Writes the policy value only; Explorer picks it up at its next start.</summary>
+    public static bool WritePolicy(bool hidden)
+    {
         try
         {
             using var k = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true);
             if (hidden) k.SetValue(ValueName, 1, RegistryValueKind.DWord);
             else k.DeleteValue(ValueName, throwOnMissingValue: false);
             Log.Write($"Windows battery icon {(hidden ? "hidden" : "shown")}");
-            RestartExplorer();
+            return true;
         }
-        catch (Exception e) { Log.Write("battery icon policy failed: " + e.Message); }
+        catch (Exception e) { Log.Write("battery icon policy failed: " + e.Message); return false; }
     }
 
-    private static void RestartExplorer()
+    /// <summary>
+    /// Stops Explorer, runs <paramref name="whileStopped"/> (for settings Explorer would overwrite while running),
+    /// then waits for Windows to start it again, starting it ourselves if needed.
+    /// </summary>
+    public static void RestartExplorer(Action? whileStopped = null)
     {
         int session = Process.GetCurrentProcess().SessionId;
         foreach (var p in Process.GetProcessesByName("explorer").Where(p => p.SessionId == session))
         {
             try { p.Kill(); p.WaitForExit(5000); } catch { }
         }
+        try { whileStopped?.Invoke(); } catch (Exception e) { Log.Write("while Explorer stopped: " + e.Message); }
         // Windows normally restarts the shell by itself (Winlogon AutoRestartShell). Start it only if it did not.
         for (int i = 0; i < 20; i++)
         {

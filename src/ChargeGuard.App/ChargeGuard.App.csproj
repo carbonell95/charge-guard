@@ -12,12 +12,15 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\ChargeGuard.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>0.4.4</Version>
+    <Version>0.5.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\ChargeGuard.ico" LogicalName="ChargeGuard.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ChargeGuard.Core\ChargeGuard.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.1" />
   </ItemGroup>
 </Project>

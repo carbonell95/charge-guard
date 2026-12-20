@@ -8,7 +8,7 @@ internal static class BackendSelector
 {
     /// <summary>All backends in priority order. The manual one is always last and always works.</summary>
     public static List<IChargeBackend> CreateAll(ChargeSettings s) =>
-        [new AppleSmcBackend(s), new AsusBackend(), new DellBackend(), new NotifyOnlyBackend()];
+        [new AppleSmcBackend(s), new AsusBackend(), new DellBackend(), new LenovoBackend(), new HpBackend(), new NotifyOnlyBackend()];
 
     /// <summary>Probes everything (read-only) and picks the preferred or first working backend.</summary>
     public static (IChargeBackend chosen, List<BackendReport> reports) Select(ChargeSettings s)

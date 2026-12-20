@@ -31,6 +31,8 @@ internal static class MachineInfo
         return p.Length > 0 ? $"{v} / {p} (from {s})" : $"{v} (from {s})";
     }
 
+    public static bool IsLenovo => Get().Vendor.StartsWith("LENOVO", StringComparison.OrdinalIgnoreCase);
+    public static bool IsHp => Get().Vendor is var v && (v.Equals("HP", StringComparison.OrdinalIgnoreCase) || v.StartsWith("HP ", StringComparison.OrdinalIgnoreCase) || v.StartsWith("Hewlett", StringComparison.OrdinalIgnoreCase));
     public static bool IsApple => Get().Vendor.StartsWith("Apple", StringComparison.OrdinalIgnoreCase);
     public static bool IsDell => Get().Vendor.StartsWith("Dell", StringComparison.OrdinalIgnoreCase);
 

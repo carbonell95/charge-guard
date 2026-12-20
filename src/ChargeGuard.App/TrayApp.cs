@@ -48,7 +48,7 @@ internal sealed class TrayApp : ApplicationContext
         Tick();
         Log.Write($"started v{Updater.CurrentVersion} (admin={Admin.IsElevated}, backend={_controller.Backend.Id})");
         ApplyFirstRunDefaults();
-        if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(true);
+        ApplyTaskbarPreferences();
         if (afterUpdate) Balloon("ChargeGuard updated", $"You are now on version {Updater.CurrentVersion}.");
         _ = CheckForUpdatesAsync(silent: true);
     }
@@ -84,6 +84,12 @@ internal sealed class TrayApp : ApplicationContext
             Log.Write("step failed: " + e);
             _status.Text = "Error: " + e.Message;
             return;
+        }
+
+        if (!_settings.TrayIconPinned && TrayIconPin.IsWindows11 && TrayIconPin.PromoteWin11())
+        {
+            _settings.TrayIconPinned = true; // Windows 11 creates our entry a moment after the icon first appears
+            SettingsStore.Save(_settings);
         }
 
         _status.Text = step.Status;
@@ -321,6 +327,36 @@ internal sealed class TrayApp : ApplicationContext
     /// Start with Windows is on by default. The installer creates the logon task itself (checked by
     /// default, so a user who unticks it is respected); the portable copy enables it on first run.
     /// </summary>
+    /// <summary>
+    /// Hides Windows' battery icon (if chosen) and, once, puts ChargeGuard's icon next to Wi-Fi.
+    /// Both need Explorer to restart on Windows 10, so they share a single restart.
+    /// </summary>
+    private void ApplyTaskbarPreferences()
+    {
+        try
+        {
+            bool hide = _settings.HideWindowsBatteryIcon && !SystemBatteryIcon.IsHidden;
+            bool pin = false;
+            if (!_settings.TrayIconPinned)
+            {
+                if (TrayIconPin.IsWindows11) _settings.TrayIconPinned = TrayIconPin.PromoteWin11();
+                else
+                {
+                    var state = TrayIconPin.Win10State();
+                    if (state == true) _settings.TrayIconPinned = true;
+                    pin = state == false;
+                }
+            }
+            if (hide || pin)
+            {
+                if (hide) SystemBatteryIcon.WritePolicy(true);
+                SystemBatteryIcon.RestartExplorer(() => { if (pin) _settings.TrayIconPinned = TrayIconPin.PinWin10(); });
+            }
+            SettingsStore.Save(_settings);
+        }
+        catch (Exception e) { Log.Write("taskbar preferences failed: " + e.Message); }
+    }
+
     private void ApplyFirstRunDefaults()
     {
         if (!_settings.HideIconDefaultApplied)

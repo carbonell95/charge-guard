@@ -18,6 +18,8 @@ need 100 %.
 | Other pre-T2 Intel Macs (2008-2017) | Same; the diagnostics report shows whether `BCLM` or `CH0B`/`CH0C` exist | Likely on many models, please send your report |
 | ASUS (with *ASUS System Control Interface*) | Firmware charge limit (same as MyASUS / G-Helper) | Implemented, untested on hardware |
 | Dell (with *Dell Command \| Configure*) | BIOS custom charge thresholds (start/stop) | Implemented, untested on hardware |
+| Lenovo IdeaPad / Legion / Yoga / LOQ (with *Lenovo Energy Management*) | Conservation mode, on/off; Lenovo fixes the level (≈ 60 % or 80 %) | Implemented, untested on hardware |
+| HP with *Battery Health Manager* in the BIOS | "Maximize my battery health" (≈ 80 %), may apply after a restart | Implemented, untested on hardware |
 | Lenovo, HP, Surface, Framework, MSI… | Use the vendor tool for now (see [docs/BACKENDS.md](docs/BACKENDS.md)) | Planned |
 | **Any other Windows laptop** | **Manual mode**: notifications tell you when to unplug (80 %) and plug in (45 %) | Works everywhere |
 
@@ -61,7 +63,7 @@ Settings and logs live in `%AppData%\ChargeGuard\`.
 The app's interface is in English only for now.
 
 On exit ChargeGuard always re-enables charging for software-controlled backends, so the battery is never left
-blocked. Firmware limits (ASUS, Dell, Apple BCLM) stay active on purpose; use **Restore factory charging now**
+blocked. Firmware limits (ASUS, Dell, Lenovo, HP, Apple BCLM) stay active on purpose; use **Restore factory charging now**
 to undo them.
 
 ## Releasing a new version
@@ -97,7 +99,7 @@ Every push builds and tests on GitHub Actions (`.github/workflows/build.yml`).
 
 ```
 src/ChargeGuard.Core   platform-independent logic: hysteresis policy, settings, backend interface, tips
-src/ChargeGuard.App    Windows tray app + backends (Apple SMC, ASUS, Dell, manual), self-updater
+src/ChargeGuard.App    Windows tray app + backends (Apple SMC, ASUS, Dell, Lenovo, HP, manual), self-updater
 installer/             Inno Setup script for ChargeGuard-Setup.exe
 tests/                 unit tests for the policy and controller
 docs/                  feasibility research, Apple SMC testing guide, other brands
