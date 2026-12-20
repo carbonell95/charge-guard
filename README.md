@@ -70,7 +70,14 @@ builds, tests and publishes it (creating the tag); every running copy then offer
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Use at your own risk: ChargeGuard writes firmware settings on some laptops.
+**PolyForm Noncommercial 1.0.0**, see [LICENSE](LICENSE). In short: anyone may use, study, modify and share ChargeGuard
+and contribute improvements, for any **noncommercial** purpose. Selling it, bundling it into a commercial product or
+using it commercially is not allowed without the author's permission. Third-party components: see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Versions up to v0.3.0 were published under the MIT License; copies obtained under those versions keep that license.
+
+Use at your own risk: ChargeGuard writes firmware settings on some laptops.
 
 ## Building
 

@@ -57,6 +57,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "{#SourceDir}\ChargeGuard.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: app
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion; Components: app
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion; Components: app
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion; Components: app
 Source: "..\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs; Components: app
 #ifdef InpOutDir
 Source: "{#InpOutDir}\inpoutx64.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: inpout
