@@ -115,9 +115,11 @@ internal sealed class TrayApp : ApplicationContext
     private void BuildMenu()
     {
         var menu = new ContextMenuStrip();
+        menu.Items.Add(Header("Status"));
         menu.Items.Add(_status);
         menu.Items.Add(_backendLine);
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Header("Charge mode"));
 
         _modeLimit.Click += (_, _) => SetMode(ChargeMode.Limit);
         _modeFull.Click += (_, _) => SetMode(ChargeMode.FullChargeOnce);
@@ -142,6 +144,8 @@ internal sealed class TrayApp : ApplicationContext
         _stopMenu.DropDownItems.Add(new ToolStripMenuItem("Custom…", null, (_, _) => ShowCustomThresholds()));
         _resumeMenu.DropDownItems.Add(new ToolStripSeparator());
         _resumeMenu.DropDownItems.Add(new ToolStripMenuItem("Custom…", null, (_, _) => ShowCustomThresholds()));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Header("Charge levels"));
         menu.Items.AddRange([_stopMenu, _resumeMenu, custom]);
 
         _forceDischarge.Click += (_, _) =>
@@ -186,11 +190,23 @@ internal sealed class TrayApp : ApplicationContext
         // hidden so Explorer is not restarted twice.
         exit.Click += (_, _) => { if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(false); ExitThread(); };
 
-        menu.Items.AddRange([_update, diagnostics, tips, smcWrites, restore, autostart, hideWinIcon, _elevate, openFolder, about, new ToolStripSeparator(), exit]);
+        menu.Items.Add(Header("Settings"));
+        menu.Items.AddRange([autostart, hideWinIcon, smcWrites, restore, _elevate]);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Header("Help and updates"));
+        menu.Items.AddRange([_update, diagnostics, tips, openFolder, about, new ToolStripSeparator(), exit]);
         menu.Opening += (_, _) => RefreshChecks();
         _icon.ContextMenuStrip = menu;
         RefreshChecks();
     }
+
+    /// <summary>A non-clickable section title in the tray menu.</summary>
+    private static ToolStripLabel Header(string text) => new(text.ToUpperInvariant())
+    {
+        Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold),
+        ForeColor = Color.FromArgb(30, 120, 10),
+        Padding = new Padding(0, 2, 0, 0),
+    };
 
     private void RefreshChecks()
     {
