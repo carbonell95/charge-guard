@@ -1,3 +1,5 @@
+<img src="docs/img/icon.png" width="96" align="right" alt="ChargeGuard logo">
+
 # ChargeGuard
 
 A small Windows tray app that protects a laptop battery by **stopping charging at 80 %** and

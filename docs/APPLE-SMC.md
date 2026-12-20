@@ -5,6 +5,18 @@
 
 This only applies to Intel Macs **without** a T2 chip (2006-2017), e.g. the MacBook Pro 13" 2011.
 
+## Drivers: PawnIO first, InpOut as fallback
+
+ChargeGuard reaches the SMC through one of two drivers and picks the first that works:
+
+1. **PawnIO** (recommended, signed, works with Windows 11 security defaults) – install it from pawnio.eu. It needs
+   the signed `AppleSmcIo.bin` module next to ChargeGuard.exe; see [pawnio/README.md](../pawnio/README.md). Not
+   available yet: the module is waiting to be signed by PawnIO's author.
+2. **InpOut x64** – included by the installer's *Boot Camp Mac* option (or copy `inpoutx64.dll` next to the portable
+   exe). Windows may refuse it when Memory Integrity or the vulnerable-driver blocklist is on.
+
+The diagnostics report says which driver was used.
+
 ## 1. Read-only probe (safe)
 
 1. Download **InpOut32/x64** from highrez.co.uk and copy `x64\inpoutx64.dll` next to `ChargeGuard.exe`.

@@ -29,6 +29,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 WizardStyle=modern
+SetupIconFile=..\src\ChargeGuard.App\Assets\ChargeGuard.ico
 Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes

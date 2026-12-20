@@ -21,7 +21,7 @@ internal sealed class AppleSmcBackend : IChargeBackend
         ["BCLM", "BFCL", "CH0B", "CH0C", "CH0I", "CH0J", "CH0K", "CHBI", "CHLC", "BNum", "BSIn", "B0RM", "B0FC", "B0CT", "BRSC"];
 
     private readonly ChargeSettings _settings;
-    private IPortIo? _io;
+    private ISmcTransport? _transport;
     private AppleSmc? _smc;
     private bool _hasBclm, _hasCh0B, _hasCh0C, _hasCh0I;
 
@@ -40,17 +40,27 @@ internal sealed class AppleSmcBackend : IChargeBackend
         if (!Platform.Admin.IsElevated)
             return ProbeResult.No("Apple Mac detected. Restart ChargeGuard as administrator to probe the SMC.");
 
-        string reason = "";
-        _io ??= InpOutPortIo.TryOpen(out reason);
-        if (_io is null)
-            return ProbeResult.No("Apple Mac detected, but no port-I/O driver is available.", reason,
-                "See docs/APPLE-SMC.md for how to enable it.");
+        // Prefer PawnIO (signed, works with Windows 11 security defaults); fall back to InpOut.
+        string pawnReason = "", inpoutReason = "";
+        if (_transport is null)
+        {
+            _transport = PawnIoSmcTransport.TryOpen(out pawnReason);
+            if (_transport is null)
+            {
+                var io = InpOutPortIo.TryOpen(out inpoutReason);
+                if (io is not null) _transport = new PortSmcTransport(io);
+            }
+        }
+        if (_transport is null)
+            return ProbeResult.No("Apple Mac detected, but no SMC driver is available.",
+                "PawnIO: " + pawnReason, "InpOut: " + inpoutReason, "See docs/APPLE-SMC.md.");
 
-        _smc = new AppleSmc(_io);
+        _smc = new AppleSmc(_transport);
         if (!_smc.TryReadKeyCount(out uint count))
             return ProbeResult.No("No answer from the SMC on ports 0x300/0x304 (T2 Macs block this).");
 
-        var details = new List<string> { $"SMC answered, {count} keys." };
+        var details = new List<string> { $"SMC answered, {count} keys, via {_smc.TransportName}." };
+        if (pawnReason.Length > 0) details.Add("PawnIO not used: " + pawnReason);
         foreach (var k in InterestingKeys)
         {
             var info = _smc.Info(k);
@@ -126,5 +136,5 @@ internal sealed class AppleSmcBackend : IChargeBackend
 
     private static string Hex(byte[]? b) => b is null ? "?" : Convert.ToHexString(b);
 
-    public void Dispose() => _io?.Dispose();
+    public void Dispose() => _transport?.Dispose();
 }

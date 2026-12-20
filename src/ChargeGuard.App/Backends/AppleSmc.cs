@@ -3,20 +3,81 @@ using System.Text;
 
 namespace ChargeGuard.App.Backends;
 
+/// <summary>How SMC commands reach the hardware.</summary>
+internal interface ISmcTransport : IDisposable
+{
+    string Name { get; }
+    /// <summary>Runs a read-type command (0x10 read, 0x12 key by index, 0x13 key type) with a 4-byte argument.</summary>
+    bool Read(byte cmd, byte[] arg, byte[] buffer);
+    bool Write(byte[] key, byte[] value);
+}
+
 /// <summary>
-/// Minimal Apple SMC client for pre-T2 Intel Macs (2006-2017), which expose the SMC on
-/// legacy I/O ports 0x300 (data) and 0x304 (command/status).
-/// The protocol follows the Linux kernel driver drivers/hwmon/applesmc.c.
+/// Minimal Apple SMC client for pre-T2 Intel Macs (2006-2017). The transport is either raw port I/O
+/// (InpOut) or the PawnIO AppleSmcIo module.
 /// </summary>
 internal sealed class AppleSmc
+{
+    private const byte ReadCmd = 0x10;
+    private const byte GetKeyByIndexCmd = 0x12;
+    private const byte GetKeyTypeCmd = 0x13;
+
+    private readonly ISmcTransport _t;
+    public AppleSmc(ISmcTransport transport) => _t = transport;
+    public string TransportName => _t.Name;
+
+    public sealed record KeyInfo(string Key, int Length, string Type, byte Flags);
+
+    public bool TryReadKeyCount(out uint count)
+    {
+        count = 0;
+        var buf = new byte[4];
+        if (!_t.Read(ReadCmd, Encoding.ASCII.GetBytes("#KEY"), buf)) return false;
+        count = (uint)(buf[0] << 24 | buf[1] << 16 | buf[2] << 8 | buf[3]);
+        return count is > 0 and < 10000;
+    }
+
+    public string? KeyAt(uint index)
+    {
+        var arg = new[] { (byte)(index >> 24), (byte)(index >> 16), (byte)(index >> 8), (byte)index };
+        var buf = new byte[4];
+        return _t.Read(GetKeyByIndexCmd, arg, buf) ? Encoding.ASCII.GetString(buf) : null;
+    }
+
+    public KeyInfo? Info(string key)
+    {
+        var buf = new byte[6];
+        if (!_t.Read(GetKeyTypeCmd, Encoding.ASCII.GetBytes(key), buf)) return null;
+        if (buf[0] == 0) return null; // key does not exist
+        return new KeyInfo(key, buf[0], Encoding.ASCII.GetString(buf, 1, 4), buf[5]);
+    }
+
+    public byte[]? ReadKey(string key)
+    {
+        var info = Info(key);
+        if (info is null) return null;
+        var buf = new byte[info.Length];
+        return _t.Read(ReadCmd, Encoding.ASCII.GetBytes(key), buf) ? buf : null;
+    }
+
+    public bool WriteKey(string key, byte[] value)
+    {
+        if (key.Length != 4) throw new ArgumentException("SMC keys are 4 characters", nameof(key));
+        return _t.Write(Encoding.ASCII.GetBytes(key), value);
+    }
+}
+
+/// <summary>
+/// SMC over legacy I/O ports 0x300 (data) and 0x304 (command/status), through a raw port driver.
+/// The protocol follows the Linux kernel driver drivers/hwmon/applesmc.c.
+/// </summary>
+internal sealed class PortSmcTransport : ISmcTransport
 {
     private const ushort DataPort = 0x300;
     private const ushort CmdPort = 0x304;
 
     private const byte ReadCmd = 0x10;
     private const byte WriteCmd = 0x11;
-    private const byte GetKeyByIndexCmd = 0x12;
-    private const byte GetKeyTypeCmd = 0x13;
 
     private const byte StatusAwaitingData = 0x01;
     private const byte StatusIbClosed = 0x02;
@@ -27,56 +88,18 @@ internal sealed class AppleSmc
     private readonly IPortIo _io;
     private readonly object _gate = new();
 
-    public AppleSmc(IPortIo io) => _io = io;
+    public PortSmcTransport(IPortIo io) => _io = io;
+    public string Name => "InpOut port I/O";
+    public void Dispose() => _io.Dispose();
 
-    public sealed record KeyInfo(string Key, int Length, string Type, byte Flags);
+    public bool Read(byte cmd, byte[] arg, byte[] buffer) => ReadInternal(cmd, arg, buffer);
 
-    /// <summary>Heuristic check that an SMC answers on the ports at all.</summary>
-    public bool LooksPresent()
+    public bool Write(byte[] key, byte[] value)
     {
-        byte status = _io.In(CmdPort);
-        return status != 0xFF && TryReadKeyCount(out _);
-    }
-
-    public bool TryReadKeyCount(out uint count)
-    {
-        count = 0;
-        var buf = new byte[4];
-        if (!Read(ReadCmd, Encoding.ASCII.GetBytes("#KEY"), buf)) return false;
-        count = (uint)(buf[0] << 24 | buf[1] << 16 | buf[2] << 8 | buf[3]);
-        return count is > 0 and < 10000;
-    }
-
-    public string? KeyAt(uint index)
-    {
-        var arg = new[] { (byte)(index >> 24), (byte)(index >> 16), (byte)(index >> 8), (byte)index };
-        var buf = new byte[4];
-        return Read(GetKeyByIndexCmd, arg, buf) ? Encoding.ASCII.GetString(buf) : null;
-    }
-
-    public KeyInfo? Info(string key)
-    {
-        var buf = new byte[6];
-        if (!Read(GetKeyTypeCmd, Encoding.ASCII.GetBytes(key), buf)) return null;
-        if (buf[0] == 0) return null; // key does not exist
-        return new KeyInfo(key, buf[0], Encoding.ASCII.GetString(buf, 1, 4), buf[5]);
-    }
-
-    public byte[]? ReadKey(string key)
-    {
-        var info = Info(key);
-        if (info is null) return null;
-        var buf = new byte[info.Length];
-        return Read(ReadCmd, Encoding.ASCII.GetBytes(key), buf) ? buf : null;
-    }
-
-    public bool WriteKey(string key, byte[] value)
-    {
-        if (key.Length != 4) throw new ArgumentException("SMC keys are 4 characters", nameof(key));
         lock (_gate)
         {
             if (!Sane()) return false;
-            if (!SendCommand(WriteCmd) || !SendArgument(Encoding.ASCII.GetBytes(key))) return End(false);
+            if (!SendCommand(WriteCmd) || !SendArgument(key)) return End(false);
             if (!SendByte((byte)value.Length, DataPort)) return End(false);
             foreach (var b in value)
                 if (!SendByte(b, DataPort)) return End(false);
@@ -86,7 +109,7 @@ internal sealed class AppleSmc
 
     // ---- protocol (port of applesmc.c) ----
 
-    private bool Read(byte cmd, byte[] arg, byte[] buffer)
+    private bool ReadInternal(byte cmd, byte[] arg, byte[] buffer)
     {
         lock (_gate)
         {

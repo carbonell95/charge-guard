@@ -38,6 +38,7 @@ internal sealed class TrayApp : ApplicationContext
         StartController();
 
         _icon.Visible = true;
+        _icon.Icon = IconFactory.Logo;
         _icon.DoubleClick += (_, _) => ShowTips();
         _timer.Interval = _settings.PollSeconds * 1000;
         _timer.Tick += (_, _) => Tick();
@@ -126,7 +127,13 @@ internal sealed class TrayApp : ApplicationContext
             item.Click += (_, _) => SetThresholds(null, v);
             _resumeMenu.DropDownItems.Add(item);
         }
-        menu.Items.AddRange([_stopMenu, _resumeMenu]);
+        var custom = new ToolStripMenuItem("Custom charge levels…");
+        custom.Click += (_, _) => ShowCustomThresholds();
+        _stopMenu.DropDownItems.Add(new ToolStripSeparator());
+        _stopMenu.DropDownItems.Add(new ToolStripMenuItem("Custom…", null, (_, _) => ShowCustomThresholds()));
+        _resumeMenu.DropDownItems.Add(new ToolStripSeparator());
+        _resumeMenu.DropDownItems.Add(new ToolStripMenuItem("Custom…", null, (_, _) => ShowCustomThresholds()));
+        menu.Items.AddRange([_stopMenu, _resumeMenu, custom]);
 
         _forceDischarge.Click += (_, _) =>
         {
@@ -173,8 +180,12 @@ internal sealed class TrayApp : ApplicationContext
         _modeLimit.Checked = _settings.Mode == ChargeMode.Limit;
         _modeFull.Checked = _settings.Mode == ChargeMode.FullChargeOnce;
         _modePaused.Checked = _settings.Mode == ChargeMode.Paused;
-        foreach (ToolStripMenuItem i in _stopMenu.DropDownItems) i.Checked = (int)i.Tag! == _settings.StopAt;
-        foreach (ToolStripMenuItem i in _resumeMenu.DropDownItems) i.Checked = (int)i.Tag! == resume;
+        foreach (var i in _stopMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.Tag is int))
+            i.Checked = (int)i.Tag! == _settings.StopAt;
+        foreach (var i in _resumeMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.Tag is int))
+            i.Checked = (int)i.Tag! == resume;
+        _stopMenu.Text = $"Stop charging at ({_settings.StopAt} %)";
+        _resumeMenu.Text = $"Resume charging at ({resume} %)";
     }
 
     private void SetMode(ChargeMode mode)
@@ -191,6 +202,20 @@ internal sealed class TrayApp : ApplicationContext
         if (resume is not null) _settings.SetResume(resume.Value, manual);
         SettingsStore.Save(_settings);
         Log.Write($"thresholds stop={_settings.StopAt} resume={_settings.ResumeAt} manualResume={_settings.ManualResumeAt}");
+        Tick();
+    }
+
+    private void ShowCustomThresholds()
+    {
+        var caps = _controller.Backend.Capabilities;
+        bool manual = caps.HasFlag(BackendCapabilities.NotifyOnly);
+        bool firmwareResume = caps.HasFlag(BackendCapabilities.FirmwareStopThreshold) && !caps.HasFlag(BackendCapabilities.FirmwareStartThreshold);
+        using var f = new CustomThresholdsForm(_settings.StopAt, manual ? _settings.ManualResumeAt : _settings.ResumeAt, manual, firmwareResume);
+        if (f.ShowDialog() != DialogResult.OK) return;
+        _settings.SetStop(f.StopAt);
+        if (!firmwareResume) _settings.SetResume(f.ResumeAt, manual);
+        SettingsStore.Save(_settings);
+        Log.Write($"custom thresholds stop={_settings.StopAt} resume={_settings.ResumeAt} manualResume={_settings.ManualResumeAt}");
         Tick();
     }
 
@@ -237,6 +262,9 @@ internal sealed class TrayApp : ApplicationContext
         sb.AppendLine($"ChargeGuard {Application.ProductVersion}  {DateTime.Now}");
         sb.AppendLine("(Backend sections below were read at start-up, before ChargeGuard wrote anything.)");
         sb.AppendLine($"Machine: {MachineInfo.Describe()}");
+        sb.AppendLine($"Apple hints: ACPI APP0001={RegKeyExists(@"SYSTEM\CurrentControlSet\Enum\ACPI\APP0001")}, " +
+                      $"MacHALDriver={RegKeyExists(@"SYSTEM\CurrentControlSet\Services\MacHALDriver")}, " +
+                      $"PawnIO installed={PawnIoSmcTransport.FindPawnIoDir() is not null}, AppleSmcIo.bin={File.Exists(PawnIoSmcTransport.ModulePath)}");
         sb.AppendLine($"Windows: {Environment.OSVersion}  admin={Admin.IsElevated}");
         if (!Admin.IsElevated)
             sb.AppendLine("NOTE: not running as administrator. Use 'Restart as administrator' in the tray menu and run the report again.");
@@ -311,6 +339,12 @@ internal sealed class TrayApp : ApplicationContext
             _update.Text = $"Install update {r.Tag}…";
             MessageBox.Show("The update failed and nothing was changed:\n" + e.Message, "ChargeGuard", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+    }
+
+    private static bool RegKeyExists(string path)
+    {
+        try { using var k = Registry.LocalMachine.OpenSubKey(path); return k is not null; }
+        catch { return false; }
     }
 
     private void Balloon(string title, string text)
