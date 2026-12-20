@@ -49,6 +49,12 @@ public sealed class ChargeSettings
     /// <summary>True once ChargeGuard's tray icon was set to always show; afterwards the user's own choice is respected.</summary>
     public bool TrayIconPinned { get; set; }
 
+    /// <summary>When ChargeGuard last asked GitHub for updates (checked at most once every 30 days).</summary>
+    public DateTime? LastUpdateCheckUtc { get; set; }
+
+    /// <summary>Newest version found by the last check, so the red dot survives restarts.</summary>
+    public string? UpdateAvailableTag { get; set; }
+
     /// <summary>False until the app has applied first-run defaults (e.g. start with Windows).</summary>
     public bool FirstRunDone { get; set; }
 

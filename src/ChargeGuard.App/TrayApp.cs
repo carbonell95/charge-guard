@@ -50,7 +50,10 @@ internal sealed class TrayApp : ApplicationContext
         ApplyFirstRunDefaults();
         ApplyTaskbarPreferences();
         if (afterUpdate) Balloon("ChargeGuard updated", $"You are now on version {Updater.CurrentVersion}.");
-        _ = CheckForUpdatesAsync(silent: true);
+        if (_settings.UpdateAvailableTag is string tag && Version.TryParse(tag.TrimStart('v'), out var v) && v > Updater.CurrentVersion)
+            MarkUpdateAvailable(tag);
+        else if (_settings.UpdateAvailableTag is not null) { _settings.UpdateAvailableTag = null; SettingsStore.Save(_settings); }
+        _ = MonthlyUpdateCheckAsync();
     }
 
     private void StartController()
@@ -92,6 +95,7 @@ internal sealed class TrayApp : ApplicationContext
             SettingsStore.Save(_settings);
         }
 
+        _ = MonthlyUpdateCheckAsync();
         _status.Text = step.Status;
         _icon.Text = Truncate("ChargeGuard: " + step.Status, 127);
         _icon.Icon = IconFactory.For(step.Snapshot, step.Decision);
@@ -426,6 +430,49 @@ internal sealed class TrayApp : ApplicationContext
         SettingsStore.Save(_settings);
     }
 
+    private bool _checking;
+    private DateTime _nextRetryUtc;
+
+    /// <summary>Discreet check: at most once every 30 days, no notification; a red dot marks the menu item.</summary>
+    private async Task MonthlyUpdateCheckAsync()
+    {
+        if (_checking || _pendingUpdate is not null || DateTime.UtcNow < _nextRetryUtc) return;
+        if (_settings.LastUpdateCheckUtc is DateTime last && DateTime.UtcNow - last < TimeSpan.FromDays(30)) return;
+        _checking = true;
+        try
+        {
+            var r = await Updater.CheckAsync();
+            _settings.LastUpdateCheckUtc = DateTime.UtcNow;
+            if (r is not null) { _pendingUpdate = r; MarkUpdateAvailable(r.Tag); }
+            SettingsStore.Save(_settings);
+        }
+        catch (Exception e)
+        {
+            Log.Write("monthly update check failed: " + e.Message);
+            _nextRetryUtc = DateTime.UtcNow.AddHours(6); // offline or GitHub unreachable: try again later
+        }
+        finally { _checking = false; }
+    }
+
+    /// <summary>Red dot and bold text on the update item, remembered until the update is installed.</summary>
+    private void MarkUpdateAvailable(string tag)
+    {
+        _update.Text = $"Install update {tag}…";
+        _update.Font = new Font(_update.Font, FontStyle.Bold);
+        _update.Image = RedDot();
+        if (_settings.UpdateAvailableTag != tag) { _settings.UpdateAvailableTag = tag; SettingsStore.Save(_settings); }
+    }
+
+    private static Bitmap RedDot()
+    {
+        var bmp = new Bitmap(16, 16);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using var b = new SolidBrush(Color.FromArgb(230, 30, 30));
+        g.FillEllipse(b, 3, 3, 10, 10);
+        return bmp;
+    }
+
     private async Task CheckForUpdatesAsync(bool silent)
     {
         ProgressForm? form = null;
@@ -439,16 +486,16 @@ internal sealed class TrayApp : ApplicationContext
         {
             var r = await Updater.CheckAsync();
             form?.Close();
+            _settings.LastUpdateCheckUtc = DateTime.UtcNow;
+            SettingsStore.Save(_settings);
             if (r is null)
             {
                 if (!silent) MessageBox.Show($"You have the latest version ({Updater.CurrentVersion}).", "ChargeGuard");
                 return;
             }
             _pendingUpdate = r;
-            _update.Text = $"Install update {r.Tag}…";
-            _update.Font = new Font(_update.Font, FontStyle.Bold);
-            if (silent) Balloon("Update available", $"ChargeGuard {r.Tag} is ready. Right-click the icon → Install update.");
-            else await InstallUpdateAsync(r);
+            MarkUpdateAvailable(r.Tag);
+            if (!silent) await InstallUpdateAsync(r);
         }
         catch (Exception e)
         {
