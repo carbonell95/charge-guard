@@ -39,8 +39,12 @@ All levels can be changed from the tray menu.
 
 ## Using it
 
-1. Download `ChargeGuard-win-x64.zip` from the [latest release](https://github.com/carbonell95/charge-guard/releases/latest) and unzip it into a folder of its own (e.g. `C:\ChargeGuard`).
-   **Mac users:** also put `inpoutx64.dll` in that folder (see [docs/APPLE-SMC.md](docs/APPLE-SMC.md)) and run ChargeGuard as administrator.
+1. Go to the [latest release](https://github.com/carbonell95/charge-guard/releases/latest) and pick one:
+   * **`ChargeGuard-Setup.exe`** (recommended) — a normal Windows installation: Start menu, *Settings → Apps*, optional
+     start with Windows as administrator. **Boot Camp Mac users:** choose the *Boot Camp Mac* installation type, which adds
+     the InpOut driver.
+   * **`ChargeGuard-win-x64.zip`** — portable: unzip anywhere and run. Mac users add `inpoutx64.dll` themselves
+     (see [docs/APPLE-SMC.md](docs/APPLE-SMC.md)) and run as administrator.
 2. Run `ChargeGuard.exe`. A battery icon appears near the clock (green = held at the limit, orange = charging,
    blue = on battery, red = low).
 3. Right-click the icon:
@@ -51,6 +55,8 @@ All levels can be changed from the tray menu.
    * **Tips and warnings…**, **Start with Windows**, **Restart as administrator**, **Exit**
 
 Settings and logs live in `%AppData%\ChargeGuard\`.
+
+The app's interface is in English only for now.
 
 On exit ChargeGuard always re-enables charging for software-controlled backends, so the battery is never left
 blocked. Firmware limits (ASUS, Dell, Apple BCLM) stay active on purpose; use **Restore factory charging now**
@@ -82,7 +88,8 @@ Every push builds and tests on GitHub Actions (`.github/workflows/build.yml`).
 
 ```
 src/ChargeGuard.Core   platform-independent logic: hysteresis policy, settings, backend interface, tips
-src/ChargeGuard.App    Windows tray app + backends (Apple SMC, ASUS, Dell, manual)
+src/ChargeGuard.App    Windows tray app + backends (Apple SMC, ASUS, Dell, manual), self-updater
+installer/             Inno Setup script for ChargeGuard-Setup.exe
 tests/                 unit tests for the policy and controller
 docs/                  feasibility research, Apple SMC testing guide, other brands
 ```

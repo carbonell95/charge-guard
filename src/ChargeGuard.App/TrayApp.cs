@@ -149,15 +149,17 @@ internal sealed class TrayApp : ApplicationContext
         smcWrites.Click += (_, _) => ToggleSmcWrites(smcWrites);
         var restore = new ToolStripMenuItem("Restore factory charging now");
         restore.Click += (_, _) => { _controller.Backend.RestoreDefaults(); SetMode(ChargeMode.Paused); };
-        var autostart = new ToolStripMenuItem("Start with Windows") { Checked = AutoStart.IsEnabled };
+        var autostart = new ToolStripMenuItem("Start with Windows (as administrator)") { Checked = AutoStart.IsEnabled };
         autostart.Click += (_, _) => { AutoStart.Set(!AutoStart.IsEnabled); autostart.Checked = AutoStart.IsEnabled; };
         _elevate.Click += (_, _) => { if (Admin.RestartElevated()) ExitThread(); };
+        var about = new ToolStripMenuItem($"About ChargeGuard {Updater.CurrentVersion} ({(InstallInfo.IsInstalled ? "installed" : "portable")})");
+        about.Click += (_, _) => Process.Start(new ProcessStartInfo($"https://github.com/{Updater.Repo}") { UseShellExecute = true });
         var openFolder = new ToolStripMenuItem("Open settings folder");
         openFolder.Click += (_, _) => Process.Start("explorer.exe", SettingsStore.Folder);
         var exit = new ToolStripMenuItem("Exit");
         exit.Click += (_, _) => ExitThread();
 
-        menu.Items.AddRange([_update, diagnostics, tips, smcWrites, restore, autostart, _elevate, openFolder, new ToolStripSeparator(), exit]);
+        menu.Items.AddRange([_update, diagnostics, tips, smcWrites, restore, autostart, _elevate, openFolder, about, new ToolStripSeparator(), exit]);
         menu.Opening += (_, _) => RefreshChecks();
         _icon.ContextMenuStrip = menu;
         RefreshChecks();

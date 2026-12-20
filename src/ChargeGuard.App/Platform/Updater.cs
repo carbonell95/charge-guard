@@ -17,8 +17,11 @@ internal static class Updater
     public const string Repo = "carbonell95/charge-guard";
     private const string ExeAsset = "ChargeGuard.exe";
     private const string HashAsset = "ChargeGuard.exe.sha256";
+    private const string SetupAsset = "ChargeGuard-Setup.exe";
+    private const string SetupHashAsset = "ChargeGuard-Setup.exe.sha256";
 
-    public sealed record Release(Version Version, string Tag, string Notes, string ExeUrl, string HashUrl, string PageUrl);
+    /// <summary>ExeUrl/HashUrl point at the portable exe or at the installer, depending on how this copy was installed.</summary>
+    public sealed record Release(Version Version, string Tag, string Notes, string ExeUrl, string HashUrl, string PageUrl, bool IsSetup);
 
     private static readonly HttpClient Http = CreateClient();
 
@@ -48,41 +51,33 @@ internal static class Updater
         var root = doc.RootElement;
         string tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!Version.TryParse(tag.TrimStart('v', 'V'), out var version)) return null;
+        bool setup = InstallInfo.IsInstalled;
+        string wantExe = setup ? SetupAsset : ExeAsset, wantHash = setup ? SetupHashAsset : HashAsset;
         string? exe = null, hash = null;
         foreach (var a in root.GetProperty("assets").EnumerateArray())
         {
             string name = a.GetProperty("name").GetString() ?? "";
             string url = a.GetProperty("browser_download_url").GetString() ?? "";
-            if (name.Equals(ExeAsset, StringComparison.OrdinalIgnoreCase)) exe = url;
-            if (name.Equals(HashAsset, StringComparison.OrdinalIgnoreCase)) hash = url;
+            if (name.Equals(wantExe, StringComparison.OrdinalIgnoreCase)) exe = url;
+            if (name.Equals(wantHash, StringComparison.OrdinalIgnoreCase)) hash = url;
         }
         if (exe is null || hash is null || version <= CurrentVersion) return null;
         string notes = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
         string page = root.GetProperty("html_url").GetString() ?? "";
-        return new Release(version, tag, notes, exe, hash, page);
+        return new Release(version, tag, notes, exe, hash, page, setup);
     }
 
     /// <summary>Downloads, verifies and swaps the executable, then restarts. Throws on any failure.</summary>
     public static async Task InstallAsync(Release r)
     {
+        if (r.IsSetup) { await RunSetupAsync(r); return; }
+
         string current = Environment.ProcessPath ?? throw new InvalidOperationException("Unknown exe path");
         string dir = Path.GetDirectoryName(current)!;
         string incoming = Path.Combine(dir, "ChargeGuard.new.exe");
         string old = Path.Combine(dir, "ChargeGuard.old.exe");
 
-        string expected = (await Http.GetStringAsync(r.HashUrl)).Trim().Split(' ', '\t', '\n')[0].ToLowerInvariant();
-        await using (var src = await Http.GetStreamAsync(r.ExeUrl))
-        await using (var dst = File.Create(incoming))
-            await src.CopyToAsync(dst);
-
-        string actual;
-        await using (var f = File.OpenRead(incoming))
-            actual = Convert.ToHexString(await SHA256.HashDataAsync(f)).ToLowerInvariant();
-        if (actual != expected)
-        {
-            File.Delete(incoming);
-            throw new InvalidDataException("Downloaded file is corrupted (SHA-256 mismatch). Update cancelled.");
-        }
+        await DownloadVerifiedAsync(r, incoming);
 
         if (File.Exists(old)) File.Delete(old);
         File.Move(current, old);
@@ -92,6 +87,35 @@ internal static class Updater
         var psi = new ProcessStartInfo(current) { UseShellExecute = true, Arguments = "--after-update" };
         if (Admin.IsElevated) psi.Verb = "runas";
         Process.Start(psi);
+    }
+
+    /// <summary>Installed copy: download the installer and run it silently; it closes and restarts ChargeGuard.</summary>
+    private static async Task RunSetupAsync(Release r)
+    {
+        string setup = Path.Combine(Path.GetTempPath(), $"ChargeGuard-Setup-{r.Tag}.exe");
+        await DownloadVerifiedAsync(r, setup);
+        Log.Write($"running installer for {r.Tag}");
+        Process.Start(new ProcessStartInfo(setup, "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS")
+        {
+            UseShellExecute = true, Verb = "runas",
+        });
+    }
+
+    private static async Task DownloadVerifiedAsync(Release r, string target)
+    {
+        string expected = (await Http.GetStringAsync(r.HashUrl)).Trim().Split(' ', '\t', '\n')[0].ToLowerInvariant();
+        await using (var src = await Http.GetStreamAsync(r.ExeUrl))
+        await using (var dst = File.Create(target))
+            await src.CopyToAsync(dst);
+
+        string actual;
+        await using (var f = File.OpenRead(target))
+            actual = Convert.ToHexString(await SHA256.HashDataAsync(f)).ToLowerInvariant();
+        if (actual != expected)
+        {
+            File.Delete(target);
+            throw new InvalidDataException("Downloaded file is corrupted (SHA-256 mismatch). Update cancelled.");
+        }
     }
 
     /// <summary>Removes the previous version left behind by an update.</summary>

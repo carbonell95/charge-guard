@@ -5,6 +5,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args.Contains("--restore-defaults")) { Environment.ExitCode = CommandLine.RestoreDefaults(); return; }
         bool afterUpdate = args.Contains("--after-update");
         if (afterUpdate) Platform.Updater.CleanupOld();
 
