@@ -167,6 +167,8 @@ internal sealed class TrayApp : ApplicationContext
             if (_pendingUpdate is not null) await InstallUpdateAsync(_pendingUpdate);
             else await CheckForUpdatesAsync(silent: false);
         };
+        var guide = new ToolStripMenuItem("User guide…");
+        guide.Click += (_, _) => Process.Start(new ProcessStartInfo($"https://github.com/{Updater.Repo}/blob/main/docs/USER-GUIDE.md") { UseShellExecute = true });
         var tips = new ToolStripMenuItem("Tips and warnings…");
         tips.Click += (_, _) => ShowTips();
         var smcWrites = new ToolStripMenuItem("Allow experimental SMC writes (Mac)") { Checked = _settings.AllowExperimentalSmcWrites };
@@ -198,7 +200,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.AddRange([autostart, hideWinIcon, smcWrites, restore, _elevate]);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Header("Help and updates"));
-        menu.Items.AddRange([_update, diagnostics, tips, openFolder, about, new ToolStripSeparator(), exit]);
+        menu.Items.AddRange([_update, guide, diagnostics, tips, openFolder, about, new ToolStripSeparator(), exit]);
         menu.Opening += (_, _) => RefreshChecks();
         _icon.ContextMenuStrip = menu;
         RefreshChecks();

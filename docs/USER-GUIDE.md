@@ -54,6 +54,7 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 * **Check for updates / Install update vX**: ChargeGuard checks GitHub by itself at most once a month, without
   notifications. A **red dot** and bold text mean a new version is ready. Clicking it shows a progress window:
   download, SHA-256 check, then the installer, after which ChargeGuard reopens by itself.
+* **User guide…**: opens this guide in your browser.
 * **Diagnostics report…**: writes a text file describing the laptop and what each control method found, and
   opens it. Attach it to a GitHub issue when asking for help (see below).
 * **Tips and warnings…**: battery advice for your current situation. Double-clicking the icon opens it too.
