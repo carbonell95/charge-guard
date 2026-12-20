@@ -21,7 +21,7 @@ internal static class IconFactory
     public const int SufferingAt = 20;
 
     private static Icon? _current;
-    private static (int?, bool, ChargeDecision) _key;
+    private static (int?, bool, bool) _key;
 
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr h);
 
@@ -35,9 +35,9 @@ internal static class IconFactory
         }
     }
 
-    public static Icon For(BatterySnapshot s, ChargeDecision d)
+    public static Icon For(BatterySnapshot s, ChargeDecision d, bool showPercent)
     {
-        var key = ((int?)Band(s.Percent ?? 0), s.Charging, d);
+        var key = (showPercent ? s.Percent : Band(s.Percent ?? 0), s.Charging, showPercent);
         if (_current is not null && key == _key) return _current;
 
         using var bmp = new Bitmap(32, 32);
@@ -45,7 +45,9 @@ internal static class IconFactory
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
-            DrawBattery(g, s.HasBattery ? Band(s.Percent ?? 0) : 6, s.Charging);
+            int band = s.HasBattery ? Band(s.Percent ?? 0) : 6;
+            if (showPercent && s.Percent is int p) DrawPercent(g, band, p, s.Charging);
+            else DrawBattery(g, band, s.Charging);
         }
         IntPtr h = bmp.GetHicon();
         var icon = (Icon)Icon.FromHandle(h).Clone();
@@ -82,6 +84,20 @@ internal static class IconFactory
             g.FillPolygon(drop, [new PointF(24.5f, 1), new PointF(21.6f, 7), new PointF(27.4f, 7)]);
             g.FillEllipse(drop, 21.6f, 4.6f, 5.8f, 5.6f);
         }
+    }
+
+    /// <summary>Same battery and colours, with the percentage in bold black instead of the face.</summary>
+    private static void DrawPercent(Graphics g, int band, int percent, bool charging)
+    {
+        Color c = BandColor(band);
+        using (var body = new SolidBrush(c)) FillRounded(g, body, new RectangleF(0.5f, 4, 27.5f, 24), 3);
+        using (var tip = new SolidBrush(charging ? Color.White : c)) g.FillRectangle(tip, 28, 11, 3.5f, 10);
+        string text = percent.ToString();
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using var font = new Font("Segoe UI", text.Length < 3 ? 17f : 12.5f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var ink = new SolidBrush(Black);
+        using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString(text, font, ink, new RectangleF(-1, 3, 30, 26), fmt);
     }
 
     private static void DrawFace(Graphics g, int band, Color c)

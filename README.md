@@ -21,9 +21,10 @@ Noteworthy features of ChargeGuard:
 * Firmware charge limits on ASUS, Dell, Lenovo (Conservation mode) and HP (Battery Health Manager)
 * Manual mode for every other Windows laptop: notifications tell you when to unplug and plug in
 * Shows the battery's own gauge percentage (the one the limit uses), not the Boot Camp driver's estimate
-* A tray icon with a face for every 10 % band, from a big grin to a sweating, suffering battery at 20 %
+* A tray icon that shows the percentage in a colour for each 10 % band, or a face from a big grin to a sweating, suffering battery at 20 %
 * Hides the Windows battery icon while it runs, and brings it back on Exit or uninstall
-* Discreet self-updates (checked at most once a month) with SHA-256 verification and a progress window
+* Discreet self-updates (a red dot in the menu as soon as a new version is out) with SHA-256 verification and a progress window
+* A short description of every menu option when you rest the mouse on it
 * Real installer and portable build, start with Windows, diagnostics report for new hardware
 * The limit lives in the firmware: it keeps protecting the battery even when ChargeGuard is closed
 

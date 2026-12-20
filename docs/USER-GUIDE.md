@@ -1,12 +1,13 @@
 # ChargeGuard user guide
 
-Everything ChargeGuard shows you, explained. Right-click the battery icon next to the clock to open the menu.
+Everything ChargeGuard shows you, explained. Right-click the battery icon next to the clock to open the menu. Rest the mouse on any option to see what it does.
 
 ## The tray icon
 
 | What you see | Meaning |
 |---|---|
-| Face and colour | The battery level, in 10 % bands: big grin and neon green at 91-100 %, smiling down to 71 %, neutral around 50 %, frowning in yellow, worried in amber at 21-30 %, red and sweating at 20 % or below |
+| Number | The battery percentage (default). Untick *Show percentage on the icon* to see the face instead |
+| Face (optional) and colour | The battery level, in 10 % bands: big grin and neon green at 91-100 %, smiling down to 71 %, neutral around 50 %, frowning in yellow, worried in amber at 21-30 %, red and sweating at 20 % or below |
 | White tip on the right | The battery is charging |
 | Colour tip | Not charging: either held at the limit (plugged in) or running on battery |
 | Tooltip (hover) | Exact percentage, power state, mode and how charging is controlled. On Macs, "(Windows shows X %)" appears when Windows' own reading differs |
@@ -44,6 +45,7 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 * **Hide Windows battery icon while ChargeGuard runs**: removes the duplicate Windows battery icon so only
   ChargeGuard's percentage is on the taskbar. On by default. The taskbar blinks once when this changes. Exit or
   uninstall brings the Windows icon back.
+* **Show percentage on the icon**: the number on the tray icon. Untick it to see the battery's face instead.
 * **Allow experimental SMC writes (Mac)**: lets ChargeGuard write the charge limit into the Mac's SMC. Needed once
   on Boot Camp Macs; off on every other laptop.
 * **Restore factory charging now**: puts the firmware back to charging to 100 % and pauses limiting.
@@ -51,7 +53,7 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 
 ### HELP AND UPDATES
 
-* **Check for updates / Install update vX**: ChargeGuard checks GitHub by itself at most once a month, without
+* **Check for updates / Install update vX**: ChargeGuard checks GitHub by itself at start-up and every hour, without
   notifications. A **red dot** and bold text mean a new version is ready. Clicking it shows a progress window:
   download, SHA-256 check, then the installer, after which ChargeGuard reopens by itself.
 * **User guide…**: opens this guide in your browser.

@@ -53,7 +53,8 @@ internal sealed class TrayApp : ApplicationContext
         if (_settings.UpdateAvailableTag is string tag && Version.TryParse(tag.TrimStart('v'), out var v) && v > Updater.CurrentVersion)
             MarkUpdateAvailable(tag);
         else if (_settings.UpdateAvailableTag is not null) { _settings.UpdateAvailableTag = null; SettingsStore.Save(_settings); }
-        _ = MonthlyUpdateCheckAsync();
+        _settings.LastUpdateCheckUtc = null; // always check once at start-up
+        _ = BackgroundUpdateCheckAsync();
     }
 
     private void StartController()
@@ -95,10 +96,10 @@ internal sealed class TrayApp : ApplicationContext
             SettingsStore.Save(_settings);
         }
 
-        _ = MonthlyUpdateCheckAsync();
+        _ = BackgroundUpdateCheckAsync();
         _status.Text = step.Status;
         _icon.Text = Truncate("ChargeGuard: " + step.Status, 127);
-        _icon.Icon = IconFactory.For(step.Snapshot, step.Decision);
+        _icon.Icon = IconFactory.For(step.Snapshot, step.Decision, _settings.ShowPercentOnIcon);
 
         switch (step.Prompt)
         {
@@ -196,8 +197,43 @@ internal sealed class TrayApp : ApplicationContext
         // hidden so Explorer is not restarted twice.
         exit.Click += (_, _) => { if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(false); ExitThread(); };
 
+        var showPercent = new ToolStripMenuItem("Show percentage on the icon") { Checked = _settings.ShowPercentOnIcon };
+        showPercent.Click += (_, _) =>
+        {
+            _settings.ShowPercentOnIcon = !_settings.ShowPercentOnIcon;
+            showPercent.Checked = _settings.ShowPercentOnIcon;
+            SettingsStore.Save(_settings);
+            Tick();
+        };
+
+        // Descriptions shown when the mouse rests on an item.
+        menu.ShowItemToolTips = true;
+        _stopMenu.DropDown.ShowItemToolTips = _resumeMenu.DropDown.ShowItemToolTips = true;
+        _status.ToolTipText = "Current battery level, whether it is charging, the mode and how charging is controlled.";
+        _backendLine.ToolTipText = "The method ChargeGuard uses on this laptop to control charging.";
+        _modeLimit.ToolTipText = "Normal mode: keep the battery at the levels chosen under Charge levels.";
+        _modeFull.ToolTipText = "Charge to 100 % one time (for a trip), then go back to the limit by itself.";
+        _modePaused.ToolTipText = "Switch the limit off: the battery charges to 100 % until you choose Limit again.";
+        _stopMenu.ToolTipText = "Battery level at which charging stops. 80 % is the recommended default.";
+        _resumeMenu.ToolTipText = "Battery level at which charging starts again.";
+        custom.ToolTipText = "Type any stop and resume levels instead of the presets.";
+        _forceDischarge.ToolTipText = "Use the battery even with the charger connected (only on laptops that support it).";
+        autostart.ToolTipText = "Start ChargeGuard when you sign in, with the rights it needs to talk to the firmware.";
+        hideWinIcon.ToolTipText = "Hide the Windows battery icon so only ChargeGuard's percentage shows. It comes back on Exit or uninstall.";
+        showPercent.ToolTipText = "Show the percentage on the tray icon. Untick it to see the battery face instead.";
+        smcWrites.ToolTipText = "Mac only: let ChargeGuard write the charge limit into the SMC. Needed once on Boot Camp Macs.";
+        restore.ToolTipText = "Put the firmware back to charging to 100 % and pause limiting.";
+        _elevate.ToolTipText = "Restart ChargeGuard with administrator rights so it can control charging.";
+        _update.ToolTipText = "Look for a new version on GitHub. A red dot means one is ready to install.";
+        guide.ToolTipText = "Open the user guide in your browser.";
+        diagnostics.ToolTipText = "Create a text report of this laptop and what ChargeGuard found. Attach it when asking for help.";
+        tips.ToolTipText = "Battery-care advice for your current situation.";
+        openFolder.ToolTipText = "Open the folder with ChargeGuard's settings, log and reports.";
+        about.ToolTipText = "Open ChargeGuard's page on GitHub.";
+        exit.ToolTipText = "Close ChargeGuard. Firmware limits stay active; the Windows battery icon comes back.";
+
         menu.Items.Add(Header("Settings"));
-        menu.Items.AddRange([autostart, hideWinIcon, smcWrites, restore, _elevate]);
+        menu.Items.AddRange([autostart, hideWinIcon, showPercent, smcWrites, restore, _elevate]);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Header("Help and updates"));
         menu.Items.AddRange([_update, guide, diagnostics, tips, openFolder, about, new ToolStripSeparator(), exit]);
@@ -439,11 +475,11 @@ internal sealed class TrayApp : ApplicationContext
     private bool _checking;
     private DateTime _nextRetryUtc;
 
-    /// <summary>Discreet check: at most once every 30 days, no notification; a red dot marks the menu item.</summary>
-    private async Task MonthlyUpdateCheckAsync()
+    /// <summary>Discreet check at start-up and then every hour, no notification; a red dot marks the menu item.</summary>
+    private async Task BackgroundUpdateCheckAsync()
     {
         if (_checking || _pendingUpdate is not null || DateTime.UtcNow < _nextRetryUtc) return;
-        if (_settings.LastUpdateCheckUtc is DateTime last && DateTime.UtcNow - last < TimeSpan.FromDays(30)) return;
+        if (_settings.LastUpdateCheckUtc is DateTime last && DateTime.UtcNow - last < TimeSpan.FromHours(1)) return;
         _checking = true;
         try
         {
@@ -455,7 +491,7 @@ internal sealed class TrayApp : ApplicationContext
         catch (Exception e)
         {
             Log.Write("monthly update check failed: " + e.Message);
-            _nextRetryUtc = DateTime.UtcNow.AddHours(6); // offline or GitHub unreachable: try again later
+            _nextRetryUtc = DateTime.UtcNow.AddHours(1); // offline or GitHub unreachable: try again later
         }
         finally { _checking = false; }
     }
