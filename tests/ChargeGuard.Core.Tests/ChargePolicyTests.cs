@@ -121,3 +121,25 @@ public class ControllerTests
         Assert.True(b.Restored);
     }
 }
+
+public class ThresholdMenuTests
+{
+    [Theory]
+    [InlineData(60)] [InlineData(70)] [InlineData(85)] [InlineData(100)]
+    public void Any_stop_click_gives_valid_settings(int stop)
+    {
+        var s = new ChargeSettings();
+        s.SetStop(stop);
+        Assert.Equal(stop, s.StopAt);
+        Assert.Empty(s.Validate());
+    }
+
+    [Theory]
+    [InlineData(30, false)] [InlineData(75, false)] [InlineData(75, true)] [InlineData(50, true)]
+    public void Any_resume_click_gives_valid_settings(int resume, bool manual)
+    {
+        var s = new ChargeSettings();
+        s.SetResume(resume, manual);
+        Assert.Empty(s.Validate());
+    }
+}

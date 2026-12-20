@@ -174,24 +174,10 @@ internal sealed class TrayApp : ApplicationContext
     private void SetThresholds(int? stop, int? resume)
     {
         bool manual = _controller.Backend.Capabilities.HasFlag(BackendCapabilities.NotifyOnly);
-        var trial = new ChargeSettings
-        {
-            StopAt = stop ?? _settings.StopAt,
-            ResumeAt = !manual && resume is not null ? resume.Value : _settings.ResumeAt,
-            ManualResumeAt = manual && resume is not null ? resume.Value : _settings.ManualResumeAt,
-            SafetyFloor = _settings.SafetyFloor,
-            PollSeconds = _settings.PollSeconds,
-        };
-        var errors = trial.Validate();
-        if (errors.Count > 0)
-        {
-            MessageBox.Show(string.Join(Environment.NewLine, errors), "ChargeGuard", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-        _settings.StopAt = trial.StopAt;
-        _settings.ResumeAt = trial.ResumeAt;
-        _settings.ManualResumeAt = trial.ManualResumeAt;
+        if (stop is not null) _settings.SetStop(stop.Value);
+        if (resume is not null) _settings.SetResume(resume.Value, manual);
         SettingsStore.Save(_settings);
+        Log.Write($"thresholds stop={_settings.StopAt} resume={_settings.ResumeAt} manualResume={_settings.ManualResumeAt}");
         Tick();
     }
 

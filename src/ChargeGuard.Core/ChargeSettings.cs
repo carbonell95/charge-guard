@@ -42,6 +42,28 @@ public sealed class ChargeSettings
 
     public const int MinGap = 5;
 
+    /// <summary>
+    /// Sets the stop level and moves the resume levels down if they would end up too close.
+    /// Used by the tray menu so a single click never produces invalid settings.
+    /// </summary>
+    public void SetStop(int stop)
+    {
+        StopAt = Math.Clamp(stop, 50, 100);
+        if (StopAt - ResumeAt < MinGap) ResumeAt = Math.Max(20, StopAt - 10);
+        if (StopAt - ManualResumeAt < MinGap) ManualResumeAt = Math.Max(SafetyFloor + 1, StopAt - 20);
+    }
+
+    /// <summary>Sets a resume level and moves the stop level up if needed.</summary>
+    public void SetResume(int resume, bool manual)
+    {
+        if (manual) ManualResumeAt = Math.Clamp(resume, SafetyFloor + 1, 95);
+        else ResumeAt = Math.Clamp(resume, 20, 95);
+        int r = manual ? ManualResumeAt : ResumeAt;
+        if (StopAt - r < MinGap) StopAt = Math.Min(100, r + 10);
+        if (StopAt - ResumeAt < MinGap) ResumeAt = Math.Max(20, StopAt - 10);
+        if (StopAt - ManualResumeAt < MinGap) ManualResumeAt = Math.Max(SafetyFloor + 1, StopAt - 20);
+    }
+
     /// <summary>Returns a list of problems; empty means the settings are valid.</summary>
     public IReadOnlyList<string> Validate()
     {
