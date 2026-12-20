@@ -10,6 +10,7 @@ namespace ChargeGuard.App;
 /// 10 % band. The fill shows the band, the face goes from a big grin (91-100 %) to worried and amber
 /// (21-30 %), and at 20 % or below the battery turns red with a suffering face and a sweat drop.
 /// Fill brightness shows the state: bright = held at the limit, mid = charging, dim = on battery.
+/// The background is transparent so the icon sits on the taskbar like the Windows ones.
 /// </summary>
 internal static class IconFactory
 {
@@ -68,7 +69,6 @@ internal static class IconFactory
     private static void DrawBand(Graphics g, int band, float brightness)
     {
         Color baseColor = band == 3 ? Amber : Neon;
-        using (var bg = new SolidBrush(Black)) FillRounded(g, bg, new RectangleF(0, 3, 32, 26), 3);
         using (var outline = new Pen(baseColor, 2f)) DrawRounded(g, outline, new RectangleF(2.5f, 6, 23.5f, 20), 2);
         using (var tip = new SolidBrush(baseColor)) g.FillRectangle(tip, 27, 12, 3.5f, 8);
 
@@ -111,7 +111,6 @@ internal static class IconFactory
     /// <summary>Low battery: a red battery with worried brows, a frown and a sweat drop.</summary>
     private static void DrawSuffering(Graphics g)
     {
-        using (var bg = new SolidBrush(Black)) FillRounded(g, bg, new RectangleF(0, 3, 32, 26), 3);
         using var pen = new Pen(Low, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         using (var outline = new Pen(Low, 2f)) DrawRounded(g, outline, new RectangleF(2.5f, 6, 23.5f, 20), 2);
         using var red = new SolidBrush(Low);

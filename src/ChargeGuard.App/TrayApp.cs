@@ -300,8 +300,33 @@ internal sealed class TrayApp : ApplicationContext
         MessageBox.Show(sb.ToString(), "ChargeGuard – tips and warnings");
     }
 
-    private void ShowDiagnostics()
+    private async void ShowDiagnostics()
     {
+        using var form = new ProgressForm("Diagnostics report");
+        form.Show();
+        var progress = form.Reporter;
+        _timer.Stop(); // the report reads the SMC; keep the regular status reads out of its way
+        try
+        {
+            string text = await Task.Run(() => BuildDiagnostics(progress));
+            progress.Report(new("Saving and opening the report…", 100));
+            string path = Path.Combine(SettingsStore.Folder, $"diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
+            Directory.CreateDirectory(SettingsStore.Folder);
+            await File.WriteAllTextAsync(path, text);
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception e)
+        {
+            Log.Write("diagnostics failed: " + e);
+            form.Close();
+            MessageBox.Show("Could not create the diagnostics report:\n" + e.Message, "ChargeGuard", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally { _timer.Start(); }
+    }
+
+    private string BuildDiagnostics(IProgress<ProgressStep> progress)
+    {
+        progress.Report(new("Reading computer and battery information…", 5));
         var sb = new StringBuilder();
         sb.AppendLine($"ChargeGuard {Application.ProductVersion}  {DateTime.Now}");
         sb.AppendLine("(Backend sections below were read at start-up, before ChargeGuard wrote anything.)");
@@ -323,6 +348,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         if (_controller.Backend is AppleSmcBackend || (MachineInfo.IsApple && Admin.IsElevated))
         {
+            progress.Report(new("Reading live values from the Apple SMC…", 15));
             using var probe = new AppleSmcBackend(new ChargeSettings());
             var live = probe.Probe();
             if (live.Details.Count > 1)
@@ -330,19 +356,19 @@ internal sealed class TrayApp : ApplicationContext
                 sb.AppendLine().AppendLine("== Live SMC values (read now)");
                 foreach (var d in live.Details) sb.AppendLine("   " + d);
                 sb.AppendLine().AppendLine("== Full SMC key list (read-only)");
-                foreach (var line in probe.DumpAllKeys()) sb.AppendLine("   " + line);
+                uint total = Math.Max(1, probe.KeyCount);
+                int i = 0;
+                foreach (var line in probe.DumpAllKeys())
+                {
+                    sb.AppendLine("   " + line);
+                    if (++i % 10 == 0)
+                        progress.Report(new($"Listing SMC keys ({i} of {total})…", 20 + (int)(75L * i / total)));
+                }
             }
         }
-        string path = Path.Combine(SettingsStore.Folder, $"diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
-        Directory.CreateDirectory(SettingsStore.Folder);
-        File.WriteAllText(path, sb.ToString());
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        return sb.ToString();
     }
 
-    /// <summary>
-    /// Start with Windows is on by default. The installer creates the logon task itself (checked by
-    /// default, so a user who unticks it is respected); the portable copy enables it on first run.
-    /// </summary>
     /// <summary>
     /// Hides Windows' battery icon (if chosen) and, once, puts ChargeGuard's icon next to Wi-Fi.
     /// Both need Explorer to restart on Windows 10, so they share a single restart.
@@ -373,6 +399,10 @@ internal sealed class TrayApp : ApplicationContext
         catch (Exception e) { Log.Write("taskbar preferences failed: " + e.Message); }
     }
 
+    /// <summary>
+    /// Start with Windows is on by default. The installer creates the logon task itself (checked by
+    /// default, so a user who unticks it is respected); the portable copy enables it on first run.
+    /// </summary>
     private void ApplyFirstRunDefaults()
     {
         if (!_settings.HideIconDefaultApplied)
@@ -398,9 +428,17 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task CheckForUpdatesAsync(bool silent)
     {
+        ProgressForm? form = null;
+        if (!silent)
+        {
+            form = new ProgressForm("Checking for updates");
+            form.Show();
+            form.Reporter.Report(new("Asking GitHub for the latest version…"));
+        }
         try
         {
             var r = await Updater.CheckAsync();
+            form?.Close();
             if (r is null)
             {
                 if (!silent) MessageBox.Show($"You have the latest version ({Updater.CurrentVersion}).", "ChargeGuard");
@@ -414,6 +452,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         catch (Exception e)
         {
+            form?.Close();
             Log.Write("update check failed: " + e.Message);
             if (!silent) MessageBox.Show("Could not check for updates:\n" + e.Message, "ChargeGuard");
         }
@@ -430,7 +469,14 @@ internal sealed class TrayApp : ApplicationContext
         {
             _update.Enabled = false;
             _update.Text = "Downloading update…";
-            await Updater.InstallAsync(r);
+            using var form = new ProgressForm($"Updating to {r.Tag}");
+            form.Show();
+            try
+            {
+                await Updater.InstallAsync(r, form.Reporter);
+                await Task.Delay(1500); // let the last step be read before the window closes
+            }
+            finally { form.Close(); }
             ExitThread();
         }
         catch (Exception e)

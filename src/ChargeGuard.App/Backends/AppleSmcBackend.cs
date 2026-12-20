@@ -85,6 +85,8 @@ internal sealed class AppleSmcBackend : IChargeBackend, IBatteryGauge
         return ProbeResult.Yes(_hasBclm ? "BCLM found: firmware limit." : "CH0B/CH0C found: software hysteresis.", [.. details]);
     }
 
+    public uint KeyCount => _smc is not null && _smc.TryReadKeyCount(out uint c) ? c : 0;
+
     /// <summary>Full key dump for the diagnostics report (read-only).</summary>
     public IEnumerable<string> DumpAllKeys()
     {
