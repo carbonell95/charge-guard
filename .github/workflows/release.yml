@@ -1,0 +1,46 @@
+name: release
+
+# Push a tag like v0.2.0 to publish a GitHub Release. The in-app updater reads
+# releases/latest and needs both ChargeGuard.exe and ChargeGuard.exe.sha256.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test
+        run: dotnet test -c Release
+      - name: Publish
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          dotnet publish src/ChargeGuard.App -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$v -o publish
+      - name: Package
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash publish/ChargeGuard.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  ChargeGuard.exe" | Out-File -Encoding ascii -NoNewline publish/ChargeGuard.exe.sha256
+          New-Item -ItemType Directory zip | Out-Null
+          Copy-Item publish/ChargeGuard.exe, README.md, LICENSE zip/
+          Copy-Item docs zip/docs -Recurse
+          Compress-Archive -Path zip/* -DestinationPath ChargeGuard-win-x64.zip
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $notes = if (Test-Path "docs/releases/${{ github.ref_name }}.md") { "docs/releases/${{ github.ref_name }}.md" } else { $null }
+          $ghArgs = @('${{ github.ref_name }}', 'publish/ChargeGuard.exe', 'publish/ChargeGuard.exe.sha256', 'ChargeGuard-win-x64.zip', '--title', 'ChargeGuard ${{ github.ref_name }}')
+          if ($notes) { $ghArgs += @('--notes-file', $notes) } else { $ghArgs += '--generate-notes' }
+          gh release create @args

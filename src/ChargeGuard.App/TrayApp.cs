@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Diagnostics;
 using System.Text;
 using ChargeGuard.App.Backends;
@@ -27,7 +28,10 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _forceDischarge = new("Run on battery while plugged in") { CheckOnClick = true };
     private readonly ToolStripMenuItem _elevate = new("Restart as administrator");
 
-    public TrayApp()
+    private Updater.Release? _pendingUpdate;
+    private readonly ToolStripMenuItem _update = new("Check for updates");
+
+    public TrayApp(bool afterUpdate = false)
     {
         BuildMenu(); // creating the menu installs the WinForms synchronization context
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
@@ -40,7 +44,9 @@ internal sealed class TrayApp : ApplicationContext
         _timer.Start();
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         Tick();
-        Log.Write($"started (admin={Admin.IsElevated}, backend={_controller.Backend.Id})");
+        Log.Write($"started v{Updater.CurrentVersion} (admin={Admin.IsElevated}, backend={_controller.Backend.Id})");
+        if (afterUpdate) Balloon("ChargeGuard updated", $"You are now on version {Updater.CurrentVersion}.");
+        _ = CheckForUpdatesAsync(silent: true);
     }
 
     private void StartController()
@@ -132,6 +138,11 @@ internal sealed class TrayApp : ApplicationContext
 
         var diagnostics = new ToolStripMenuItem("Diagnostics report…");
         diagnostics.Click += (_, _) => ShowDiagnostics();
+        _update.Click += async (_, _) =>
+        {
+            if (_pendingUpdate is not null) await InstallUpdateAsync(_pendingUpdate);
+            else await CheckForUpdatesAsync(silent: false);
+        };
         var tips = new ToolStripMenuItem("Tips and warnings…");
         tips.Click += (_, _) => ShowTips();
         var smcWrites = new ToolStripMenuItem("Allow experimental SMC writes (Mac)") { Checked = _settings.AllowExperimentalSmcWrites };
@@ -146,7 +157,7 @@ internal sealed class TrayApp : ApplicationContext
         var exit = new ToolStripMenuItem("Exit");
         exit.Click += (_, _) => ExitThread();
 
-        menu.Items.AddRange([diagnostics, tips, smcWrites, restore, autostart, _elevate, openFolder, new ToolStripSeparator(), exit]);
+        menu.Items.AddRange([_update, diagnostics, tips, smcWrites, restore, autostart, _elevate, openFolder, new ToolStripSeparator(), exit]);
         menu.Opening += (_, _) => RefreshChecks();
         _icon.ContextMenuStrip = menu;
         RefreshChecks();
@@ -222,6 +233,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         var sb = new StringBuilder();
         sb.AppendLine($"ChargeGuard {Application.ProductVersion}  {DateTime.Now}");
+        sb.AppendLine("(Backend sections below were read at start-up, before ChargeGuard wrote anything.)");
         sb.AppendLine($"Machine: {MachineInfo.Describe()}");
         sb.AppendLine($"Windows: {Environment.OSVersion}  admin={Admin.IsElevated}");
         if (!Admin.IsElevated)
@@ -238,8 +250,11 @@ internal sealed class TrayApp : ApplicationContext
         if (_controller.Backend is AppleSmcBackend || (MachineInfo.IsApple && Admin.IsElevated))
         {
             using var probe = new AppleSmcBackend(new ChargeSettings());
-            if (probe.Probe().Details.Count > 1)
+            var live = probe.Probe();
+            if (live.Details.Count > 1)
             {
+                sb.AppendLine().AppendLine("== Live SMC values (read now)");
+                foreach (var d in live.Details) sb.AppendLine("   " + d);
                 sb.AppendLine().AppendLine("== Full SMC key list (read-only)");
                 foreach (var line in probe.DumpAllKeys()) sb.AppendLine("   " + line);
             }
@@ -248,6 +263,52 @@ internal sealed class TrayApp : ApplicationContext
         Directory.CreateDirectory(SettingsStore.Folder);
         File.WriteAllText(path, sb.ToString());
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    private async Task CheckForUpdatesAsync(bool silent)
+    {
+        try
+        {
+            var r = await Updater.CheckAsync();
+            if (r is null)
+            {
+                if (!silent) MessageBox.Show($"You have the latest version ({Updater.CurrentVersion}).", "ChargeGuard");
+                return;
+            }
+            _pendingUpdate = r;
+            _update.Text = $"Install update {r.Tag}…";
+            _update.Font = new Font(_update.Font, FontStyle.Bold);
+            if (silent) Balloon("Update available", $"ChargeGuard {r.Tag} is ready. Right-click the icon → Install update.");
+            else await InstallUpdateAsync(r);
+        }
+        catch (Exception e)
+        {
+            Log.Write("update check failed: " + e.Message);
+            if (!silent) MessageBox.Show("Could not check for updates:\n" + e.Message, "ChargeGuard");
+        }
+    }
+
+    private async Task InstallUpdateAsync(Updater.Release r)
+    {
+        string notes = r.Notes.Length > 800 ? r.Notes[..800] + "…" : r.Notes;
+        var answer = MessageBox.Show(
+            $"Install ChargeGuard {r.Tag}? (you have {Updater.CurrentVersion})\n\n{notes}\n\nChargeGuard will restart.",
+            "ChargeGuard update", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+        if (answer != DialogResult.Yes) return;
+        try
+        {
+            _update.Enabled = false;
+            _update.Text = "Downloading update…";
+            await Updater.InstallAsync(r);
+            ExitThread();
+        }
+        catch (Exception e)
+        {
+            Log.Write("update failed: " + e);
+            _update.Enabled = true;
+            _update.Text = $"Install update {r.Tag}…";
+            MessageBox.Show("The update failed and nothing was changed:\n" + e.Message, "ChargeGuard", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void Balloon(string title, string text)

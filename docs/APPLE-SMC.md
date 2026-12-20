@@ -1,5 +1,8 @@
 # Testing the Apple SMC backend on a Boot Camp Mac
 
+> **Confirmed:** MacBook Pro 13" 2011 (MacBookPro8,1) has a writable `BCLM` key. Writing 60 stopped charging at the
+> SMC's 60 % (Windows showed 52 %: the SMC and Windows compute the percentage differently). No `CH0B`/`CH0C`/`CH0I`.
+
 This only applies to Intel Macs **without** a T2 chip (2006-2017), e.g. the MacBook Pro 13" 2011.
 
 ## 1. Read-only probe (safe)
