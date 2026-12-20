@@ -58,8 +58,9 @@ to undo them.
 
 ## Releasing a new version
 
-Bump `<Version>` in `src/ChargeGuard.App/ChargeGuard.App.csproj`, optionally add `docs/releases/vX.Y.Z.md`, then push a tag
-`vX.Y.Z`. The `release` workflow builds, tests and publishes the release; every running copy offers the update.
+Bump `<Version>` in `src/ChargeGuard.App/ChargeGuard.App.csproj` (and in `app.manifest`), optionally add
+`docs/releases/vX.Y.Z.md`, and push to `main`. The `release` workflow sees there is no release for that version yet,
+builds, tests and publishes it (creating the tag); every running copy then offers the update.
 
 ## License
 
