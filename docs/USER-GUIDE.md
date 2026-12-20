@@ -31,7 +31,8 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 ### CHARGE LEVELS
 
 * **Stop charging at (X %)**: presets for the upper level (60-100 %). 80 % is the recommended default.
-* **Resume charging at (X %)**: presets for the lower level. Kept at least 5 points below the stop level.
+* **Resume charging at (X %)**: presets for the lower level. Kept at least 5 points below the stop level. Hidden on
+  laptops whose firmware decides when to resume (Macs, ASUS, Lenovo, HP), where Limit reads "stop charging at X %".
 * **Custom charge levels…**: type any pair of levels.
 * **Run on battery while plugged in**: only on laptops that support it (not on the MacBook Pro 2011). Forces the
   battery to discharge even with the charger connected.

@@ -216,7 +216,13 @@ internal sealed class TrayApp : ApplicationContext
     {
         bool manual = _controller?.Backend.Capabilities.HasFlag(BackendCapabilities.NotifyOnly) ?? false;
         int resume = manual ? _settings.ManualResumeAt : _settings.ResumeAt;
-        _modeLimit.Text = $"Limit: keep between {resume} % and {_settings.StopAt} %";
+        var caps = _controller?.Backend.Capabilities ?? BackendCapabilities.None;
+        // Firmware that only takes a stop level (Apple BCLM, ASUS, Lenovo, HP) decides on its own when to resume.
+        bool firmwareResume = caps.HasFlag(BackendCapabilities.FirmwareStopThreshold) && !caps.HasFlag(BackendCapabilities.FirmwareStartThreshold);
+        _modeLimit.Text = firmwareResume
+            ? $"Limit: stop charging at {_settings.StopAt} %"
+            : $"Limit: keep between {resume} % and {_settings.StopAt} %";
+        _resumeMenu.Visible = !firmwareResume;
         _modeLimit.Checked = _settings.Mode == ChargeMode.Limit;
         _hideWinIcon.Checked = _settings.HideWindowsBatteryIcon;
         _modeFull.Checked = _settings.Mode == ChargeMode.FullChargeOnce;
