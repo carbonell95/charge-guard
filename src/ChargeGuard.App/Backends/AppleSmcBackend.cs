@@ -93,9 +93,12 @@ internal sealed class AppleSmcBackend : IChargeBackend, IBatteryGauge
         if (_smc is null || !_smc.TryReadKeyCount(out uint count)) yield break;
         for (uint i = 0; i < count; i++)
         {
-            var key = _smc.KeyAt(i);
+            // The SMC occasionally answers busy; retry a few times before reporting a gap.
+            string? key = null;
+            for (int t = 0; t < 3 && key is null; t++) key = _smc.KeyAt(i);
             if (key is null) { yield return $"#{i}: read error"; continue; }
-            var info = _smc.Info(key);
+            AppleSmc.KeyInfo? info = null;
+            for (int t = 0; t < 3 && info is null; t++) info = _smc.Info(key);
             yield return info is null ? key : $"{key}  {info.Type,-4} len={info.Length} flags=0x{info.Flags:X2}";
         }
     }
