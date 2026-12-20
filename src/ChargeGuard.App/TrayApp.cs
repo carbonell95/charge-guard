@@ -27,6 +27,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _resumeMenu = new("Resume charging at");
     private readonly ToolStripMenuItem _forceDischarge = new("Run on battery while plugged in") { CheckOnClick = true };
     private readonly ToolStripMenuItem _elevate = new("Restart as administrator");
+    private readonly ToolStripMenuItem _hideWinIcon = new("Hide Windows battery icon while ChargeGuard runs");
 
     private Updater.Release? _pendingUpdate;
     private readonly ToolStripMenuItem _update = new("Check for updates");
@@ -166,7 +167,7 @@ internal sealed class TrayApp : ApplicationContext
         about.Click += (_, _) => Process.Start(new ProcessStartInfo($"https://github.com/{Updater.Repo}") { UseShellExecute = true });
         var openFolder = new ToolStripMenuItem("Open settings folder");
         openFolder.Click += (_, _) => Process.Start("explorer.exe", SettingsStore.Folder);
-        var hideWinIcon = new ToolStripMenuItem("Hide Windows battery icon while ChargeGuard runs") { Checked = _settings.HideWindowsBatteryIcon };
+        var hideWinIcon = _hideWinIcon;
         hideWinIcon.Click += (_, _) =>
         {
             _settings.HideWindowsBatteryIcon = !_settings.HideWindowsBatteryIcon;
@@ -191,6 +192,7 @@ internal sealed class TrayApp : ApplicationContext
         int resume = manual ? _settings.ManualResumeAt : _settings.ResumeAt;
         _modeLimit.Text = $"Limit: keep between {resume} % and {_settings.StopAt} %";
         _modeLimit.Checked = _settings.Mode == ChargeMode.Limit;
+        _hideWinIcon.Checked = _settings.HideWindowsBatteryIcon;
         _modeFull.Checked = _settings.Mode == ChargeMode.FullChargeOnce;
         _modePaused.Checked = _settings.Mode == ChargeMode.Paused;
         foreach (var i in _stopMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.Tag is int))
@@ -321,6 +323,13 @@ internal sealed class TrayApp : ApplicationContext
     /// </summary>
     private void ApplyFirstRunDefaults()
     {
+        if (!_settings.HideIconDefaultApplied)
+        {
+            // Hiding the Windows battery icon became the default in 0.4.4, also for existing users.
+            _settings.HideWindowsBatteryIcon = true;
+            _settings.HideIconDefaultApplied = true;
+            SettingsStore.Save(_settings);
+        }
         if (_settings.FirstRunDone) return;
         try
         {

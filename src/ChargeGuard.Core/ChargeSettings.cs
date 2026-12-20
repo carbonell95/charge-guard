@@ -40,8 +40,11 @@ public sealed class ChargeSettings
 
     public int PollSeconds { get; set; } = 30;
 
-    /// <summary>Hide Windows' own battery icon while ChargeGuard runs (shown again on Exit).</summary>
-    public bool HideWindowsBatteryIcon { get; set; }
+    /// <summary>Hide Windows' own battery icon while ChargeGuard runs (shown again on Exit or uninstall). On by default.</summary>
+    public bool HideWindowsBatteryIcon { get; set; } = true;
+
+    /// <summary>True once the on-by-default hide option was applied to settings saved by older versions.</summary>
+    public bool HideIconDefaultApplied { get; set; }
 
     /// <summary>False until the app has applied first-run defaults (e.g. start with Windows).</summary>
     public bool FirstRunDone { get; set; }
