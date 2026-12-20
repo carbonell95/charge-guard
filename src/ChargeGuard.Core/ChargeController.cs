@@ -98,6 +98,7 @@ public sealed class ChargeController
             ChargeMode.FullChargeOnce => "full charge once",
             _ => "paused",
         };
-        return $"{s.Percent} % · {power} · {mode} · {how}";
+        string windows = s.WindowsPercent is int w && w != s.Percent ? $" (Windows shows {w} %)" : "";
+        return $"{s.Percent} %{windows} · {power} · {mode} · {how}";
     }
 }

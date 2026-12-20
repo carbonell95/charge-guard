@@ -76,7 +76,7 @@ internal sealed class TrayApp : ApplicationContext
     private void Tick()
     {
         ControlStep step;
-        try { step = _controller.Step(BatteryReader.Read()); }
+        try { step = _controller.Step(ReadBattery()); }
         catch (Exception e)
         {
             Log.Write("step failed: " + e);
@@ -242,6 +242,13 @@ internal sealed class TrayApp : ApplicationContext
         Tick();
     }
 
+    /// <summary>Windows battery status, with the percentage taken from the battery gauge when the backend can read it.</summary>
+    private BatterySnapshot ReadBattery()
+    {
+        var snap = BatteryReader.Read();
+        return _controller?.Backend is IBatteryGauge gauge ? snap.WithGauge(gauge.ReadGaugePercent()) : snap;
+    }
+
     private void RestartController()
     {
         _controller.Shutdown();
@@ -251,7 +258,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void ShowTips()
     {
-        var snap = BatteryReader.Read();
+        var snap = ReadBattery();
         var sb = new StringBuilder();
         foreach (var t in Tips.Contextual(snap, _settings, _controller.Backend.Capabilities)) sb.AppendLine("⚠ " + t).AppendLine();
         foreach (var t in Tips.General) sb.AppendLine("• " + t).AppendLine();
@@ -270,7 +277,7 @@ internal sealed class TrayApp : ApplicationContext
         sb.AppendLine($"Windows: {Environment.OSVersion}  admin={Admin.IsElevated}");
         if (!Admin.IsElevated)
             sb.AppendLine("NOTE: not running as administrator. Use 'Restart as administrator' in the tray menu and run the report again.");
-        sb.AppendLine($"Battery: {BatteryReader.Read()}");
+        sb.AppendLine($"Battery: {ReadBattery()}");
         sb.AppendLine($"Active backend: {_controller.Backend.DisplayName} [{_controller.Backend.Capabilities}]");
         sb.AppendLine();
         foreach (var r in _reports)

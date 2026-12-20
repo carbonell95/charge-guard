@@ -15,7 +15,7 @@ namespace ChargeGuard.App.Backends;
 /// key and only claims the capabilities it actually found. It never writes unless the user turned on
 /// AllowExperimentalSmcWrites.
 /// </summary>
-internal sealed class AppleSmcBackend : IChargeBackend
+internal sealed class AppleSmcBackend : IChargeBackend, IBatteryGauge
 {
     private static readonly string[] InterestingKeys =
         ["BCLM", "BFCL", "CH0B", "CH0C", "CH0I", "CH0J", "CH0K", "CHBI", "CHLC", "BNum", "BSIn", "B0RM", "B0FC", "B0CT", "BRSC"];
@@ -132,6 +132,30 @@ internal sealed class AppleSmcBackend : IChargeBackend
         bool ok = _smc.WriteKey(key, [value]);
         var check = _smc.ReadKey(key);
         Platform.Log.Write($"SMC write {key}=0x{value:X2} {(ok ? "ok" : "FAILED")}, read back {Hex(check)}");
+    }
+
+    /// <summary>
+    /// The SMC's own state of charge (BRSC). This is the value BCLM is compared against, so showing it keeps
+    /// the displayed percentage and the limit in agreement. Boot Camp's battery driver reports a different
+    /// number to Windows (several points lower on a MacBookPro8,1). Falls back to remaining / full capacity.
+    /// </summary>
+    public int? ReadGaugePercent()
+    {
+        if (_smc is null) return null;
+        try
+        {
+            if (ReadU16("BRSC") is int rsc && rsc is > 0 and <= 100) return rsc;
+            if (ReadU16("B0RM") is int rm && ReadU16("B0FC") is int fc && fc > 0 && rm <= fc)
+                return (int)Math.Round(rm * 100.0 / fc);
+        }
+        catch (Exception e) { Platform.Log.Write("SMC gauge read failed: " + e.Message); }
+        return null;
+    }
+
+    private int? ReadU16(string key)
+    {
+        var b = _smc?.ReadKey(key);
+        return b is { Length: 2 } ? (b[0] << 8) | b[1] : null; // SMC integers are big-endian
     }
 
     private static string Hex(byte[]? b) => b is null ? "?" : Convert.ToHexString(b);

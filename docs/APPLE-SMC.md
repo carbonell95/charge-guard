@@ -54,3 +54,11 @@ Check that the charging LED on the MagSafe connector turns green at 80 % and tha
 
 An **SMC reset** clears everything ChargeGuard wrote: shut down, then hold **Shift + Ctrl + Option (Alt) + Power**
 for 10 seconds on the built-in keyboard, release, and power on.
+
+## Battery percentage: SMC gauge vs Windows
+
+Windows reads the battery through the Boot Camp driver, which reports a lower percentage than the SMC's
+own gauge on a MacBookPro8,1 (69 % vs 80 % in testing). BCLM is compared with the SMC value, so since
+v0.4.2 ChargeGuard displays `BRSC` (fallback: `B0RM` / `B0FC`, both big-endian ui16 in mAh) and shows the
+Windows value beside it. The Windows battery icon itself cannot be changed; users can hide it under
+Settings → Personalization → Taskbar → system icons → Power.

@@ -143,3 +143,22 @@ public class ThresholdMenuTests
         Assert.Empty(s.Validate());
     }
 }
+
+public class BatterySnapshotTests
+{
+    [Fact]
+    public void GaugeReplacesPercentAndKeepsWindowsValue()
+    {
+        var s = new BatterySnapshot(69, true, false).WithGauge(80);
+        Assert.Equal(80, s.Percent);
+        Assert.Equal(69, s.WindowsPercent);
+    }
+
+    [Fact]
+    public void MissingGaugeKeepsWindowsReading()
+    {
+        var s = new BatterySnapshot(69, true, false).WithGauge(null);
+        Assert.Equal(69, s.Percent);
+        Assert.Null(s.WindowsPercent);
+    }
+}
