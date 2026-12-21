@@ -224,7 +224,7 @@ internal sealed class TrayApp : ApplicationContext
         exit.Click += (_, _) => { if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(false); ExitThread(); };
 
         // Tray icon: what it shows and how fast it swaps.
-        var iconMenu = new ToolStripMenuItem("Tray icon");
+        var iconMenu = new ToolStripMenuItem("Change icon display");
         iconMenu.DropDown.ShowItemToolTips = true;
         var styles = new (TrayIconStyle style, string text, string tip)[]
         {
