@@ -27,6 +27,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _modeLimit = new();
     private readonly ToolStripMenuItem _modeFull = new("Full charge once (then back to limit)");
     private readonly ToolStripMenuItem _modePaused = new("Pause limiting (charge to 100 %)");
+    private readonly ToolStripMenuItem _modeAcOnly = new("AC only (stop charging, use the charger)");
     private readonly ToolStripMenuItem _stopMenu = new("Stop charging at");
     private readonly ToolStripMenuItem _resumeMenu = new("Resume charging at");
     private readonly ToolStripMenuItem _forceDischarge = new("Run on battery while plugged in") { CheckOnClick = true };
@@ -155,7 +156,13 @@ internal sealed class TrayApp : ApplicationContext
         _modeLimit.Click += (_, _) => SetMode(ChargeMode.Limit);
         _modeFull.Click += (_, _) => SetMode(ChargeMode.FullChargeOnce);
         _modePaused.Click += (_, _) => SetMode(ChargeMode.Paused);
-        menu.Items.AddRange([_modeLimit, _modeFull, _modePaused]);
+        _modeAcOnly.Click += (_, _) =>
+        {
+            // Hold the battery where it is now; the firmware then runs the laptop from the charger.
+            _settings.HoldAt = Math.Clamp(ReadBattery().Percent ?? _settings.StopAt, Math.Max(_settings.SafetyFloor, 20), 100);
+            SetMode(ChargeMode.AcOnly);
+        };
+        menu.Items.AddRange([_modeLimit, _modeFull, _modeAcOnly, _modePaused]);
 
         foreach (var v in new[] { 60, 70, 80, 85, 90, 100 })
         {
@@ -263,6 +270,7 @@ internal sealed class TrayApp : ApplicationContext
         _backendLine.ToolTipText = "The method ChargeGuard uses on this laptop to control charging.";
         _modeLimit.ToolTipText = "Normal mode: keep the battery at the levels chosen under Charge levels.";
         _modeFull.ToolTipText = "Charge to 100 % one time (for a trip), then go back to the limit by itself.";
+        _modeAcOnly.ToolTipText = "Stop charging at the current level and run the laptop from the charger, so the battery just rests. Choose Limit to go back.";
         _modePaused.ToolTipText = "Switch the limit off: the battery charges to 100 % until you choose Limit again.";
         _stopMenu.ToolTipText = "Battery level at which charging stops. 80 % is the recommended default.";
         _resumeMenu.ToolTipText = "Battery level at which charging starts again.";
@@ -314,6 +322,12 @@ internal sealed class TrayApp : ApplicationContext
         _hideWinIcon.Checked = _settings.HideWindowsBatteryIcon;
         _modeFull.Checked = _settings.Mode == ChargeMode.FullChargeOnce;
         _modePaused.Checked = _settings.Mode == ChargeMode.Paused;
+        _modeAcOnly.Checked = _settings.Mode == ChargeMode.AcOnly;
+        _modeAcOnly.Text = _settings.Mode == ChargeMode.AcOnly
+            ? $"AC only (holding at {_settings.HoldAt} %, using the charger)"
+            : "AC only (stop charging, use the charger)";
+        // Needs a laptop whose charging ChargeGuard can actually stop.
+        _modeAcOnly.Visible = !(caps.HasFlag(BackendCapabilities.NotifyOnly) || caps == BackendCapabilities.None);
         foreach (var i in _stopMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.Tag is int))
             i.Checked = (int)i.Tag! == _settings.StopAt;
         foreach (var i in _resumeMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.Tag is int))

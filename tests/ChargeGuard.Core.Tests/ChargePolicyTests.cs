@@ -162,3 +162,22 @@ public class BatterySnapshotTests
         Assert.Null(s.WindowsPercent);
     }
 }
+
+public class AcOnlyTests
+{
+    [Fact]
+    public void AcOnlyNeverCharges()
+    {
+        var s = new ChargeSettings { Mode = ChargeMode.AcOnly, HoldAt = 55 };
+        var p = new ChargePolicy();
+        Assert.Equal(ChargeDecision.Inhibit, p.Decide(new BatterySnapshot(40, true, true), s));
+        Assert.Equal(ChargeDecision.Inhibit, p.Decide(new BatterySnapshot(90, true, false), s));
+    }
+
+    [Fact]
+    public void AcOnlyStillChargesBelowSafetyFloor()
+    {
+        var s = new ChargeSettings { Mode = ChargeMode.AcOnly, HoldAt = 55 };
+        Assert.Equal(ChargeDecision.Allow, new ChargePolicy().Decide(new BatterySnapshot(15, true, false), s));
+    }
+}

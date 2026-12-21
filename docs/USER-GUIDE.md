@@ -27,6 +27,10 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 * **Limit (adjusted by Charge Levels below)**: normal mode. Charging stops and resumes at the levels chosen under
   CHARGE LEVELS. On Macs, ASUS, Lenovo and HP the firmware decides when to resume, so only the stop level matters.
 * **Full charge once (then back to limit)**: charges to 100 % one time, for a trip, then returns to the limit by itself.
+* **AC only (stop charging, use the charger)**: stops charging at the level the battery has right now and runs the
+  laptop from the charger, so the battery just rests (useful at a desk for days). The menu then shows the level being
+  held. Choose Limit to go back. Below 20 % charging is still allowed. On Lenovo and HP this switches on their fixed
+  conservation level instead. Not shown in manual mode.
 * **Pause limiting (charge to 100 %)**: switches the limit off until you choose Limit again.
 
 ### CHARGE LEVELS

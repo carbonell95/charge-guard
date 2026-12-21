@@ -19,6 +19,7 @@ Noteworthy features of ChargeGuard:
 
 * Firmware charge limit on Boot Camp Macs through the Apple SMC (`BCLM`), confirmed on a MacBook Pro 13" 2011
 * Firmware charge limits on ASUS, Dell, Lenovo (Conservation mode) and HP (Battery Health Manager)
+* **AC only** mode: stop charging where the battery is and run from the charger, so the battery just rests
 * Manual mode for every other Windows laptop: notifications tell you when to unplug and plug in
 * Shows the battery's own gauge percentage (the one the limit uses), not the Boot Camp driver's estimate
 * A tray icon with a face for every 10 % band, from a big grin to a sweating, suffering battery at 20 %, alternating with the percentage (can be turned off)

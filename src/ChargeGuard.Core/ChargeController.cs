@@ -52,6 +52,7 @@ public sealed class ChargeController
             var (stop, resume) = Settings.Mode switch
             {
                 ChargeMode.Limit => (Settings.StopAt, Settings.ResumeAt),
+                ChargeMode.AcOnly => (Settings.HoldAt, Math.Max(Settings.SafetyFloor, Settings.HoldAt - ChargeSettings.MinGap)),
                 _ => (100, 95),
             };
             var key = (stop, resume, Settings.Mode);
@@ -96,6 +97,7 @@ public sealed class ChargeController
         {
             ChargeMode.Limit => $"limit {Settings.StopAt} %",
             ChargeMode.FullChargeOnce => "full charge once",
+            ChargeMode.AcOnly => $"AC only, holding at {Settings.HoldAt} %",
             _ => "paused",
         };
         string windows = s.WindowsPercent is int w && w != s.Percent ? $" (Windows shows {w} %)" : "";

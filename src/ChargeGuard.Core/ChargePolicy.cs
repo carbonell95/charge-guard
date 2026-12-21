@@ -41,6 +41,9 @@ public sealed class ChargePolicy
             case ChargeMode.Paused:
                 return _last = ChargeDecision.Allow;
 
+            case ChargeMode.AcOnly:
+                return _last = ChargeDecision.Inhibit; // never charge; the floor above still protects the battery
+
             case ChargeMode.FullChargeOnce:
                 if (level >= 100 || (snap.OnAc && !snap.Charging && level >= 99))
                 {

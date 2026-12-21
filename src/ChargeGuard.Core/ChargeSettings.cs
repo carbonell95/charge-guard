@@ -19,6 +19,8 @@ public enum ChargeMode
     FullChargeOnce,
     /// <summary>Do nothing: firmware default behaviour, charging always allowed.</summary>
     Paused,
+    /// <summary>Stop charging where the battery is now and run the laptop from the charger (AC only).</summary>
+    AcOnly,
 }
 
 /// <summary>User settings. Persisted as JSON by the app.</summary>
@@ -40,6 +42,9 @@ public sealed class ChargeSettings
     public int SafetyFloor { get; set; } = 20;
 
     public ChargeMode Mode { get; set; } = ChargeMode.Limit;
+
+    /// <summary>Level kept in AC-only mode: the battery level when the mode was turned on.</summary>
+    public int HoldAt { get; set; } = 80;
 
     /// <summary>Backend id chosen by the user, or null for automatic selection.</summary>
     public string? PreferredBackend { get; set; }
