@@ -15,7 +15,7 @@ namespace ChargeGuard.App.Backends;
 /// key and only claims the capabilities it actually found. It never writes unless the user turned on
 /// AllowExperimentalSmcWrites.
 /// </summary>
-internal sealed class AppleSmcBackend : IChargeBackend, IBatteryGauge
+internal sealed class AppleSmcBackend : IChargeBackend, IBatteryGauge, IResumeEmulation
 {
     private static readonly string[] InterestingKeys =
         ["BCLM", "BFCL", "CH0B", "CH0C", "CH0I", "CH0J", "CH0K", "CHBI", "CHLC", "BNum", "BSIn", "B0RM", "B0FC", "B0CT", "BRSC"];
@@ -79,7 +79,8 @@ internal sealed class AppleSmcBackend : IChargeBackend, IBatteryGauge
         if (!_settings.AllowExperimentalSmcWrites)
             return ProbeResult.No("Charge-control keys found, but SMC writes are off. Turn on 'Allow experimental SMC writes' to test them.", [.. details]);
 
-        if (_hasBclm) Capabilities |= BackendCapabilities.FirmwareStopThreshold;
+        // BCLM is only a stop level, but moving it gives a real resume level too (see Update).
+        if (_hasBclm) Capabilities |= BackendCapabilities.FirmwareStopThreshold | BackendCapabilities.FirmwareStartThreshold;
         else Capabilities |= BackendCapabilities.ChargeInhibit;
         if (_hasCh0I) Capabilities |= BackendCapabilities.ForceDischarge;
         return ProbeResult.Yes(_hasBclm ? "BCLM found: firmware limit." : "CH0B/CH0C found: software hysteresis.", [.. details]);
@@ -103,11 +104,37 @@ internal sealed class AppleSmcBackend : IChargeBackend, IBatteryGauge
         }
     }
 
+    private int _stop = 100, _resume = 95;
+    private int? _bclm;
+
     public void ApplyThresholds(int stopAt, int resumeAt)
     {
         if (!_hasBclm) return;
-        Write("BCLM", (byte)Math.Clamp(stopAt, 20, 100));
-        // On Intel Macs BCLM alone may not stop charging until CH0B is also used; keep it allowed and let firmware decide.
+        _stop = Math.Clamp(stopAt, 20, 100);
+        _resume = Math.Clamp(Math.Min(resumeAt, _stop), 20, 100);
+        _bclm = _smc?.ReadKey("BCLM") is { Length: 1 } b ? b[0] : null;
+        // New levels: charge up to the stop level; Update() lowers BCLM to the resume level once it is reached.
+        SetBclm(_stop);
+    }
+
+    /// <summary>
+    /// Emulated resume level. The SMC only has a charge maximum (BCLM), and resumes charging as soon as the
+    /// battery is below it. So once the battery reaches the stop level, BCLM is lowered to the resume level
+    /// (charging stays off while the battery is between the two), and raised back to the stop level once the
+    /// battery has dropped to the resume level. Writes happen only at those two moments.
+    /// </summary>
+    public void Update(BatterySnapshot snap)
+    {
+        if (!_hasBclm || !_settings.AllowExperimentalSmcWrites || snap.Percent is not int level || _resume >= _stop) return;
+        if (level >= _stop && _bclm != _resume) SetBclm(_resume);
+        else if (level <= _resume && _bclm != _stop) SetBclm(_stop);
+    }
+
+    private void SetBclm(int value)
+    {
+        if (_bclm == value) return;
+        Write("BCLM", (byte)value);
+        _bclm = value;
     }
 
     public void Apply(ChargeDecision decision)
@@ -128,7 +155,7 @@ internal sealed class AppleSmcBackend : IChargeBackend, IBatteryGauge
         if (_hasCh0I) Write("CH0I", 0x00);
         if (_hasCh0B) Write("CH0B", 0x00);
         if (_hasCh0C) Write("CH0C", 0x00);
-        if (_hasBclm) Write("BCLM", 100);
+        if (_hasBclm) { Write("BCLM", 100); _bclm = 100; }
     }
 
     private void Write(string key, byte value)

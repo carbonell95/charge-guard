@@ -61,6 +61,7 @@ public sealed class ChargeController
                 Backend.ApplyThresholds(stop, resume);
                 _appliedThresholds = key;
             }
+            if (Backend is IResumeEmulation emulated) emulated.Update(snap);
             if (Settings.Mode == ChargeMode.FullChargeOnce && snap.Percent >= 100)
             {
                 Settings.Mode = ChargeMode.Limit;

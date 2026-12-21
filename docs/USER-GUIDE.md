@@ -25,7 +25,7 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 ### CHARGE MODE
 
 * **Limit (adjusted by Charge Levels below)**: normal mode. Charging stops and resumes at the levels chosen under
-  CHARGE LEVELS. On Macs, ASUS, Lenovo and HP the firmware decides when to resume, so only the stop level matters.
+  CHARGE LEVELS. On ASUS, Lenovo and HP the firmware decides when to resume, so only the stop level matters.
 * **Full charge once (then back to limit)**: charges to 100 % one time, for a trip, then returns to the limit by itself.
 * **AC only (stop charging, use the charger)**: stops charging at the level the battery has right now and runs the
   laptop from the charger, so the battery just rests (useful at a desk for days). The menu then shows the level being
@@ -37,7 +37,8 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 
 * **Stop charging at (X %)**: presets for the upper level (60-100 %). 80 % is the recommended default.
 * **Resume charging at (X %)**: presets for the lower level. Kept at least 5 points below the stop level. Hidden on
-  laptops whose firmware decides when to resume (Macs, ASUS, Lenovo, HP).
+  laptops whose firmware decides when to resume (ASUS, Lenovo, HP). On Macs it works by moving the SMC limit:
+  once the battery reaches the stop level, the limit drops to the resume level, and goes back up when the battery gets there.
 * **Custom charge levels…**: type any pair of levels.
 * **Run on battery while plugged in**: only on laptops that support it (not on the MacBook Pro 2011). Forces the
   battery to discharge even with the charger connected.

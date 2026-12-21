@@ -62,3 +62,11 @@ own gauge on a MacBookPro8,1 (69 % vs 80 % in testing). BCLM is compared with th
 v0.4.2 ChargeGuard displays `BRSC` (fallback: `B0RM` / `B0FC`, both big-endian ui16 in mAh) and shows the
 Windows value beside it. The Windows battery icon itself cannot be changed; users can hide it under
 Settings → Personalization → Taskbar → system icons → Power.
+
+## Resume level on BCLM-only Macs (since v0.7.1)
+
+The SMC resumes charging as soon as the battery is below `BCLM`, so `BCLM` alone gives a stop level with a tiny
+band. ChargeGuard emulates a real resume level by moving `BCLM`: when the battery reaches the stop level it writes
+`BCLM = resume`, so charging stays off while the battery is between the two levels; when the battery has dropped to
+the resume level it writes `BCLM = stop` again. That is two SMC writes per cycle. If ChargeGuard is closed, `BCLM`
+keeps whichever of the two values it had, so the battery stays protected.

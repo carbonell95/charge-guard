@@ -49,3 +49,13 @@ public interface IChargeBackend : IDisposable
     /// <summary>Put the hardware back to factory behaviour (charging allowed, limit 100 %).</summary>
     void RestoreDefaults();
 }
+
+/// <summary>
+/// Optional: a firmware-threshold backend whose firmware only knows a stop level can still offer a resume level
+/// by moving that stop level itself (e.g. Apple BCLM: hold at the resume level once the stop level is reached,
+/// raise it back once the battery has dropped to the resume level). Called on every status update.
+/// </summary>
+public interface IResumeEmulation
+{
+    void Update(BatterySnapshot snap);
+}
