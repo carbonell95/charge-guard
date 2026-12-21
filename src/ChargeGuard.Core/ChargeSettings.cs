@@ -1,5 +1,16 @@
 namespace ChargeGuard.Core;
 
+/// <summary>What the tray icon shows.</summary>
+public enum TrayIconStyle
+{
+    /// <summary>Switch between the face and the percentage.</summary>
+    Alternate,
+    /// <summary>Only the battery with its face.</summary>
+    Face,
+    /// <summary>Only the percentage.</summary>
+    Number,
+}
+
 public enum ChargeMode
 {
     /// <summary>Keep the battery between ResumeAt and StopAt (hysteresis cycle).</summary>
@@ -49,8 +60,16 @@ public sealed class ChargeSettings
     /// <summary>True once ChargeGuard's tray icon was set to always show; afterwards the user's own choice is respected.</summary>
     public bool TrayIconsPinned { get; set; }
 
-    /// <summary>Alternate the tray icon between the face and the battery percentage.</summary>
+    /// <summary>Legacy (0.6.x): false meant "face only". Read once into <see cref="IconStyle"/>.</summary>
     public bool ShowPercentIcon { get; set; } = true;
+
+    /// <summary>What the tray icon shows; null until first set (then derived from ShowPercentIcon).</summary>
+    public TrayIconStyle? IconStyle { get; set; }
+
+    public TrayIconStyle EffectiveIconStyle => IconStyle ?? (ShowPercentIcon ? TrayIconStyle.Alternate : TrayIconStyle.Face);
+
+    /// <summary>Seconds between face and percentage when alternating.</summary>
+    public int IconSwapSeconds { get; set; } = 3;
 
     /// <summary>When ChargeGuard last asked GitHub for updates (at most once every 30 days).</summary>
     public DateTime? LastUpdateCheckUtc { get; set; }

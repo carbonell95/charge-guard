@@ -46,7 +46,7 @@ internal sealed class TrayApp : ApplicationContext
         _icon.Icon = IconFactory.Logo;
         _icon.DoubleClick += (_, _) => ShowTips();
         _flip.Tick += (_, _) => { _showingNumber = !_showingNumber; UpdateIcon(); };
-        if (_settings.ShowPercentIcon) _flip.Start();
+        ApplyIconStyle();
         _timer.Interval = _settings.PollSeconds * 1000;
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
@@ -121,11 +121,22 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
-    /// <summary>Face, or (every other 3 s when the percentage is on) the number.</summary>
+    /// <summary>Starts or stops the face/number swap to match the settings.</summary>
+    private void ApplyIconStyle()
+    {
+        _flip.Interval = Math.Clamp(_settings.IconSwapSeconds, 1, 60) * 1000;
+        if (_settings.EffectiveIconStyle == TrayIconStyle.Alternate) _flip.Start();
+        else { _flip.Stop(); _showingNumber = false; }
+        UpdateIcon();
+    }
+
+    /// <summary>Face, number, or one then the other, depending on the chosen style.</summary>
     private void UpdateIcon()
     {
         if (_lastStep is not { } step) return;
-        _icon.Icon = _settings.ShowPercentIcon && _showingNumber && step.Snapshot.Percent is int pct
+        var style = _settings.EffectiveIconStyle;
+        bool number = style == TrayIconStyle.Number || (style == TrayIconStyle.Alternate && _showingNumber);
+        _icon.Icon = number && step.Snapshot.Percent is int pct
             ? IconFactory.Number(pct, step.Snapshot.Charging)
             : IconFactory.For(step.Snapshot, step.Decision);
     }
@@ -212,14 +223,37 @@ internal sealed class TrayApp : ApplicationContext
         // hidden so Explorer is not restarted twice.
         exit.Click += (_, _) => { if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(false); ExitThread(); };
 
-        var showPercent = new ToolStripMenuItem("Alternate face and percentage") { Checked = _settings.ShowPercentIcon };
-        showPercent.Click += (_, _) =>
+        // Tray icon: what it shows and how fast it swaps.
+        var iconMenu = new ToolStripMenuItem("Tray icon");
+        iconMenu.DropDown.ShowItemToolTips = true;
+        var styles = new (TrayIconStyle style, string text, string tip)[]
         {
-            _settings.ShowPercentIcon = !_settings.ShowPercentIcon;
-            showPercent.Checked = _settings.ShowPercentIcon;
-            SettingsStore.Save(_settings);
-            if (_settings.ShowPercentIcon) _flip.Start(); else { _flip.Stop(); _showingNumber = false; }
-            UpdateIcon();
+            (TrayIconStyle.Alternate, "Alternate face and percentage", "Switch between the battery face and the number."),
+            (TrayIconStyle.Face, "Battery face only", "Always show the battery with its face."),
+            (TrayIconStyle.Number, "Percentage only", "Always show the number."),
+        };
+        var speedMenu = new ToolStripMenuItem("Swap speed");
+        foreach (var (style, text, tip) in styles)
+        {
+            var item = new ToolStripMenuItem(text) { Tag = style, ToolTipText = tip };
+            item.Click += (_, _) => { _settings.IconStyle = style; SettingsStore.Save(_settings); ApplyIconStyle(); };
+            iconMenu.DropDownItems.Add(item);
+        }
+        foreach (var sec in new[] { 1, 2, 3, 5, 10 })
+        {
+            var item = new ToolStripMenuItem(sec == 1 ? "Every second" : $"Every {sec} seconds") { Tag = sec };
+            item.Click += (_, _) => { _settings.IconSwapSeconds = sec; SettingsStore.Save(_settings); ApplyIconStyle(); };
+            speedMenu.DropDownItems.Add(item);
+        }
+        iconMenu.DropDownItems.Add(new ToolStripSeparator());
+        iconMenu.DropDownItems.Add(speedMenu);
+        iconMenu.DropDownOpening += (_, _) =>
+        {
+            foreach (var i in iconMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.Tag is TrayIconStyle))
+                i.Checked = (TrayIconStyle)i.Tag! == _settings.EffectiveIconStyle;
+            foreach (var i in speedMenu.DropDownItems.OfType<ToolStripMenuItem>())
+                i.Checked = (int)i.Tag! == _settings.IconSwapSeconds;
+            speedMenu.Enabled = _settings.EffectiveIconStyle == TrayIconStyle.Alternate;
         };
 
         // Descriptions shown when the mouse rests on an item.
@@ -236,7 +270,8 @@ internal sealed class TrayApp : ApplicationContext
         _forceDischarge.ToolTipText = "Use the battery even with the charger connected (only on laptops that support it).";
         autostart.ToolTipText = "Start ChargeGuard when you sign in, with the rights it needs to talk to the firmware.";
         hideWinIcon.ToolTipText = "Hide the Windows battery icon so only ChargeGuard's percentage shows. It comes back on Exit or uninstall.";
-        showPercent.ToolTipText = "The icon switches between the face and the percentage every 3 seconds. Untick it to keep only the face.";
+        iconMenu.ToolTipText = "Choose whether the icon shows the battery face, the percentage or both in turn, and how fast it switches.";
+        speedMenu.ToolTipText = "How long each picture stays before switching (only when alternating).";
         smcWrites.ToolTipText = "Mac only: let ChargeGuard write the charge limit into the SMC. Needed once on Boot Camp Macs.";
         restore.ToolTipText = "Put the firmware back to charging to 100 % and pause limiting.";
         _elevate.ToolTipText = "Restart ChargeGuard with administrator rights so it can control charging.";
@@ -249,7 +284,7 @@ internal sealed class TrayApp : ApplicationContext
         exit.ToolTipText = "Close ChargeGuard. Firmware limits stay active; the Windows battery icon comes back.";
 
         menu.Items.Add(Header("Settings"));
-        menu.Items.AddRange([autostart, hideWinIcon, showPercent, smcWrites, restore, _elevate]);
+        menu.Items.AddRange([autostart, hideWinIcon, iconMenu, smcWrites, restore, _elevate]);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Header("Help and updates"));
         menu.Items.AddRange([_update, guide, diagnostics, tips, openFolder, about, new ToolStripSeparator(), exit]);
