@@ -49,7 +49,7 @@ public sealed class ChargeSettings
     /// <summary>True once ChargeGuard's tray icon was set to always show; afterwards the user's own choice is respected.</summary>
     public bool TrayIconsPinned { get; set; }
 
-    /// <summary>Show a second tray icon with the battery percentage next to the face icon.</summary>
+    /// <summary>Alternate the tray icon between the face and the battery percentage.</summary>
     public bool ShowPercentIcon { get; set; } = true;
 
     /// <summary>When ChargeGuard last asked GitHub for updates (at most once every 30 days).</summary>

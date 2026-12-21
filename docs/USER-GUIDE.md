@@ -6,7 +6,7 @@ Everything ChargeGuard shows you, explained. Right-click the battery icon next t
 
 | What you see | Meaning |
 |---|---|
-| Number (second icon, next to the face) | The battery percentage, in the colour of its band. A white bar under it means charging. Hide it with *Show percentage next to the icon* |
+| Number (every other 3 seconds) | The icon alternates between the face and the battery percentage, in the colour of its band. A white bar under the number means charging. Untick *Alternate face and percentage* to keep only the face |
 | Face and colour | The battery level, in 10 % bands: big grin and neon green at 91-100 %, smiling down to 71 %, neutral around 50 %, frowning in yellow, worried in amber at 21-30 %, red and sweating at 20 % or below |
 | White tip on the right | The battery is charging |
 | Colour tip | Not charging: either held at the limit (plugged in) or running on battery |
@@ -45,7 +45,7 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 * **Hide Windows battery icon while ChargeGuard runs**: removes the duplicate Windows battery icon so only
   ChargeGuard's percentage is on the taskbar. On by default. The taskbar blinks once when this changes. Exit or
   uninstall brings the Windows icon back.
-* **Show percentage next to the icon**: a second tray icon with the percentage. Untick it to hide the number.
+* **Alternate face and percentage**: the tray icon switches between the face and the number every 3 seconds. Untick it to keep only the face.
 * **Allow experimental SMC writes (Mac)**: lets ChargeGuard write the charge limit into the Mac's SMC. Needed once
   on Boot Camp Macs; off on every other laptop.
 * **Restore factory charging now**: puts the firmware back to charging to 100 % and pauses limiting.

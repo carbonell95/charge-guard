@@ -13,8 +13,10 @@ internal sealed class TrayApp : ApplicationContext
 {
     private readonly ChargeSettings _settings = SettingsStore.Load();
     private readonly NotifyIcon _icon = new();
-    /// <summary>Second tray icon next to the face: just the percentage.</summary>
-    private readonly NotifyIcon _pctIcon = new();
+    /// <summary>Alternates the single tray icon between the face and the percentage.</summary>
+    private readonly System.Windows.Forms.Timer _flip = new() { Interval = 3000 };
+    private bool _showingNumber;
+    private ControlStep? _lastStep;
     private readonly System.Windows.Forms.Timer _timer = new();
     private ChargeController _controller = null!;
     private List<BackendReport> _reports = [];
@@ -43,9 +45,8 @@ internal sealed class TrayApp : ApplicationContext
         _icon.Visible = true;
         _icon.Icon = IconFactory.Logo;
         _icon.DoubleClick += (_, _) => ShowTips();
-        _pctIcon.DoubleClick += (_, _) => ShowTips();
-        _pctIcon.ContextMenuStrip = _icon.ContextMenuStrip;
-        _pctIcon.Visible = _settings.ShowPercentIcon;
+        _flip.Tick += (_, _) => { _showingNumber = !_showingNumber; UpdateIcon(); };
+        if (_settings.ShowPercentIcon) _flip.Start();
         _timer.Interval = _settings.PollSeconds * 1000;
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
@@ -94,7 +95,7 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        if (!_settings.TrayIconsPinned && TrayIconPin.IsWindows11 && TrayIconPin.PromoteWin11(_settings.ShowPercentIcon ? 2 : 1))
+        if (!_settings.TrayIconsPinned && TrayIconPin.IsWindows11 && TrayIconPin.PromoteWin11(1))
         {
             _settings.TrayIconsPinned = true; // Windows 11 creates our entry a moment after the icon first appears
             SettingsStore.Save(_settings);
@@ -103,12 +104,8 @@ internal sealed class TrayApp : ApplicationContext
         _ = BackgroundUpdateCheckAsync();
         _status.Text = step.Status;
         _icon.Text = Truncate("ChargeGuard: " + step.Status, 127);
-        _icon.Icon = IconFactory.For(step.Snapshot, step.Decision);
-        if (_settings.ShowPercentIcon && step.Snapshot.Percent is int pct)
-        {
-            _pctIcon.Text = _icon.Text;
-            _pctIcon.Icon = IconFactory.Number(pct, step.Snapshot.Charging);
-        }
+        _lastStep = step;
+        UpdateIcon();
 
         switch (step.Prompt)
         {
@@ -122,6 +119,15 @@ internal sealed class TrayApp : ApplicationContext
                         : $"Battery at {step.Snapshot.Percent} %. Plug in to charge back up to {_settings.StopAt} %.");
                 break;
         }
+    }
+
+    /// <summary>Face, or (every other 3 s when the percentage is on) the number.</summary>
+    private void UpdateIcon()
+    {
+        if (_lastStep is not { } step) return;
+        _icon.Icon = _settings.ShowPercentIcon && _showingNumber && step.Snapshot.Percent is int pct
+            ? IconFactory.Number(pct, step.Snapshot.Charging)
+            : IconFactory.For(step.Snapshot, step.Decision);
     }
 
     // ---------------- menu ----------------
@@ -206,14 +212,14 @@ internal sealed class TrayApp : ApplicationContext
         // hidden so Explorer is not restarted twice.
         exit.Click += (_, _) => { if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(false); ExitThread(); };
 
-        var showPercent = new ToolStripMenuItem("Show percentage next to the icon") { Checked = _settings.ShowPercentIcon };
+        var showPercent = new ToolStripMenuItem("Alternate face and percentage") { Checked = _settings.ShowPercentIcon };
         showPercent.Click += (_, _) =>
         {
             _settings.ShowPercentIcon = !_settings.ShowPercentIcon;
             showPercent.Checked = _settings.ShowPercentIcon;
             SettingsStore.Save(_settings);
-            _pctIcon.Visible = _settings.ShowPercentIcon;
-            Tick();
+            if (_settings.ShowPercentIcon) _flip.Start(); else { _flip.Stop(); _showingNumber = false; }
+            UpdateIcon();
         };
 
         // Descriptions shown when the mouse rests on an item.
@@ -230,7 +236,7 @@ internal sealed class TrayApp : ApplicationContext
         _forceDischarge.ToolTipText = "Use the battery even with the charger connected (only on laptops that support it).";
         autostart.ToolTipText = "Start ChargeGuard when you sign in, with the rights it needs to talk to the firmware.";
         hideWinIcon.ToolTipText = "Hide the Windows battery icon so only ChargeGuard's percentage shows. It comes back on Exit or uninstall.";
-        showPercent.ToolTipText = "Show the battery percentage as a second icon next to the face. Untick it to hide the number.";
+        showPercent.ToolTipText = "The icon switches between the face and the percentage every 3 seconds. Untick it to keep only the face.";
         smcWrites.ToolTipText = "Mac only: let ChargeGuard write the charge limit into the SMC. Needed once on Boot Camp Macs.";
         restore.ToolTipText = "Put the firmware back to charging to 100 % and pause limiting.";
         _elevate.ToolTipText = "Restart ChargeGuard with administrator rights so it can control charging.";
@@ -437,10 +443,10 @@ internal sealed class TrayApp : ApplicationContext
             bool pin = false;
             if (!_settings.TrayIconsPinned)
             {
-                if (TrayIconPin.IsWindows11) _settings.TrayIconsPinned = TrayIconPin.PromoteWin11(_settings.ShowPercentIcon ? 2 : 1);
+                if (TrayIconPin.IsWindows11) _settings.TrayIconsPinned = TrayIconPin.PromoteWin11(1);
                 else
                 {
-                    var state = TrayIconPin.Win10State(_settings.ShowPercentIcon ? 2 : 1);
+                    var state = TrayIconPin.Win10State(1);
                     if (state == true) _settings.TrayIconsPinned = true;
                     pin = state == false;
                 }
@@ -617,8 +623,7 @@ internal sealed class TrayApp : ApplicationContext
         _controller.Backend.Dispose();
         _icon.Visible = false;
         _icon.Dispose();
-        _pctIcon.Visible = false;
-        _pctIcon.Dispose();
+        _flip.Stop();
         Log.Write("exit");
         base.ExitThreadCore();
     }
