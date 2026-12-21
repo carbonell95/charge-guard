@@ -24,7 +24,7 @@ firmware limit uses. Windows gets its percentage from Apple's Boot Camp driver, 
 
 ### CHARGE MODE
 
-* **Limit (adjusted by Charge Levels)**: normal mode. Charging stops and resumes at the levels chosen under
+* **Limit (adjusted by Charge Levels below)**: normal mode. Charging stops and resumes at the levels chosen under
   CHARGE LEVELS. On Macs, ASUS, Lenovo and HP the firmware decides when to resume, so only the stop level matters.
 * **Full charge once (then back to limit)**: charges to 100 % one time, for a trip, then returns to the limit by itself.
 * **Pause limiting (charge to 100 %)**: switches the limit off until you choose Limit again.

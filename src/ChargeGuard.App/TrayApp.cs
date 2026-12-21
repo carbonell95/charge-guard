@@ -273,7 +273,7 @@ internal sealed class TrayApp : ApplicationContext
         var caps = _controller?.Backend.Capabilities ?? BackendCapabilities.None;
         // Firmware that only takes a stop level (Apple BCLM, ASUS, Lenovo, HP) decides on its own when to resume.
         bool firmwareResume = caps.HasFlag(BackendCapabilities.FirmwareStopThreshold) && !caps.HasFlag(BackendCapabilities.FirmwareStartThreshold);
-        _modeLimit.Text = "Limit (adjusted by Charge Levels)";
+        _modeLimit.Text = "Limit (adjusted by Charge Levels below)";
         _resumeMenu.Visible = !firmwareResume;
         _modeLimit.Checked = _settings.Mode == ChargeMode.Limit;
         _hideWinIcon.Checked = _settings.HideWindowsBatteryIcon;
