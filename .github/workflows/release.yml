@@ -88,7 +88,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $notes = if (Test-Path "docs/releases/${{ steps.ver.outputs.tag }}.md") { "docs/releases/${{ steps.ver.outputs.tag }}.md" } else { $null }
+          # Release notes = this version's notes + the "Which file do I need?" guide shared by every release.
+          $notes = "release-notes.md"
+          $own = "docs/releases/${{ steps.ver.outputs.tag }}.md"
+          $body = if (Test-Path $own) { Get-Content $own -Raw } else { "# ChargeGuard ${{ steps.ver.outputs.tag }}`n" }
+          $body + (Get-Content docs/releases/_downloads.md -Raw) | Out-File -Encoding utf8 $notes
           $ghArgs = @('${{ steps.ver.outputs.tag }}', 'out/ChargeGuard-Setup.exe', 'out/ChargeGuard-Setup.exe.sha256', 'publish/ChargeGuard.exe', 'publish/ChargeGuard.exe.sha256', 'ChargeGuard-win-x64.zip', '--title', 'ChargeGuard ${{ steps.ver.outputs.tag }}')
-          if ($notes) { $ghArgs += @('--notes-file', $notes) } else { $ghArgs += '--generate-notes' }
+          $ghArgs += @('--notes-file', $notes)
           gh release create @ghArgs --target ${{ github.sha }}

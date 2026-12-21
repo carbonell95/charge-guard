@@ -35,9 +35,9 @@ internal static class IconFactory
         }
     }
 
-    public static Icon For(BatterySnapshot s, ChargeDecision d, bool showPercent)
+    public static Icon For(BatterySnapshot s, ChargeDecision d)
     {
-        var key = (showPercent ? s.Percent : Band(s.Percent ?? 0), s.Charging, showPercent);
+        var key = ((int?)Band(s.Percent ?? 0), s.Charging, false);
         if (_current is not null && key == _key) return _current;
 
         using var bmp = new Bitmap(32, 32);
@@ -45,9 +45,7 @@ internal static class IconFactory
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
-            int band = s.HasBattery ? Band(s.Percent ?? 0) : 6;
-            if (showPercent && s.Percent is int p) DrawPercent(g, band, p, s.Charging);
-            else DrawBattery(g, band, s.Charging);
+            DrawBattery(g, s.HasBattery ? Band(s.Percent ?? 0) : 6, s.Charging);
         }
         IntPtr h = bmp.GetHicon();
         var icon = (Icon)Icon.FromHandle(h).Clone();
@@ -86,18 +84,43 @@ internal static class IconFactory
         }
     }
 
-    /// <summary>Same battery and colours, with the percentage in bold black instead of the face.</summary>
-    private static void DrawPercent(Graphics g, int band, int percent, bool charging)
+    private static Icon? _number;
+    private static (int, bool) _numberKey;
+
+    /// <summary>
+    /// The percentage icon shown next to the face: bold digits in the band's colour with a dark outline, so they
+    /// read on dark and light taskbars. Charging adds a small white bar under the number.
+    /// </summary>
+    public static Icon Number(int percent, bool charging)
     {
-        Color c = BandColor(band);
-        using (var body = new SolidBrush(c)) FillRounded(g, body, new RectangleF(0.5f, 4, 27.5f, 24), 3);
-        using (var tip = new SolidBrush(charging ? Color.White : c)) g.FillRectangle(tip, 28, 11, 3.5f, 10);
-        string text = percent.ToString();
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        using var font = new Font("Segoe UI", text.Length < 3 ? 17f : 12.5f, FontStyle.Bold, GraphicsUnit.Pixel);
-        using var ink = new SolidBrush(Black);
-        using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(text, font, ink, new RectangleF(-1, 3, 30, 26), fmt);
+        var key = (percent, charging);
+        if (_number is not null && key == _numberKey) return _number;
+        using var bmp = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+            string text = percent.ToString();
+            float size = text.Length switch { 1 => 26f, 2 => 22f, _ => 15f };
+            using var family = new FontFamily("Segoe UI");
+            using var path = new GraphicsPath();
+            using var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            path.AddString(text, family, (int)FontStyle.Bold, size, new RectangleF(-2, charging ? -2 : 0, 36, 32), fmt);
+            using (var outline = new Pen(Black, 3f) { LineJoin = LineJoin.Round }) g.DrawPath(outline, path);
+            using (var fill = new SolidBrush(BandColor(Band(percent)))) g.FillPath(fill, path);
+            if (charging)
+            {
+                using var bar = new SolidBrush(Color.White);
+                g.FillRectangle(bar, 6, 28, 20, 3);
+            }
+        }
+        IntPtr h = bmp.GetHicon();
+        var icon = (Icon)Icon.FromHandle(h).Clone();
+        DestroyIcon(h);
+        _number?.Dispose();
+        _number = icon;
+        _numberKey = key;
+        return icon;
     }
 
     private static void DrawFace(Graphics g, int band, Color c)

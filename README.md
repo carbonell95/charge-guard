@@ -21,9 +21,9 @@ Noteworthy features of ChargeGuard:
 * Firmware charge limits on ASUS, Dell, Lenovo (Conservation mode) and HP (Battery Health Manager)
 * Manual mode for every other Windows laptop: notifications tell you when to unplug and plug in
 * Shows the battery's own gauge percentage (the one the limit uses), not the Boot Camp driver's estimate
-* A tray icon that shows the percentage in a colour for each 10 % band, or a face from a big grin to a sweating, suffering battery at 20 %
+* A tray icon with a face for every 10 % band, from a big grin to a sweating, suffering battery at 20 %, and the percentage right next to it (can be hidden)
 * Hides the Windows battery icon while it runs, and brings it back on Exit or uninstall
-* Discreet self-updates (a red dot in the menu as soon as a new version is out) with SHA-256 verification and a progress window
+* Discreet self-updates (checked at start-up and once a day; a red dot marks a new version) with SHA-256 verification and a progress window
 * A short description of every menu option when you rest the mouse on it
 * Real installer and portable build, start with Windows, diagnostics report for new hardware
 * The limit lives in the firmware: it keeps protecting the battery even when ChargeGuard is closed
@@ -69,9 +69,12 @@ Get the latest version from the [Releases page](https://github.com/carbonell95/c
 |---|---|---|
 | **`ChargeGuard-Setup.exe`** | Installer: Start menu, *Settings → Apps*, start with Windows, clean uninstall | You want a normal installation (recommended). **Boot Camp Macs:** pick the *Boot Camp Mac* type, which adds the InpOut driver |
 | **`ChargeGuard.exe`** | Portable single file | You prefer not to install anything |
-| **`ChargeGuard-win-x64.zip`** | Portable, zipped | Same, for download tools that block `.exe` files |
+| **`ChargeGuard-win-x64.zip`** | Portable, zipped | Same, for browsers or antivirus programs that block downloading an `.exe` |
+| `ChargeGuard-Setup.exe.sha256`, `ChargeGuard.exe.sha256` | Each program's SHA-256 fingerprint | You don't need them: ChargeGuard uses them to check its own updates arrived complete and unaltered |
+| Source code (zip / tar.gz) | Added by GitHub to every release | You want to read or build the code. Not needed to use the app |
 
-Each file has a `.sha256` next to it. ChargeGuard updates itself afterwards, so you only download once.
+In short: **`ChargeGuard-Setup.exe`** for almost everyone, **`ChargeGuard.exe`** if you'd rather not install.
+ChargeGuard updates itself afterwards, so you only download once. Every release page repeats this guide.
 
 ## Getting started
 

@@ -13,6 +13,8 @@ internal sealed class TrayApp : ApplicationContext
 {
     private readonly ChargeSettings _settings = SettingsStore.Load();
     private readonly NotifyIcon _icon = new();
+    /// <summary>Second tray icon next to the face: just the percentage.</summary>
+    private readonly NotifyIcon _pctIcon = new();
     private readonly System.Windows.Forms.Timer _timer = new();
     private ChargeController _controller = null!;
     private List<BackendReport> _reports = [];
@@ -41,6 +43,9 @@ internal sealed class TrayApp : ApplicationContext
         _icon.Visible = true;
         _icon.Icon = IconFactory.Logo;
         _icon.DoubleClick += (_, _) => ShowTips();
+        _pctIcon.DoubleClick += (_, _) => ShowTips();
+        _pctIcon.ContextMenuStrip = _icon.ContextMenuStrip;
+        _pctIcon.Visible = _settings.ShowPercentIcon;
         _timer.Interval = _settings.PollSeconds * 1000;
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
@@ -90,16 +95,21 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        if (!_settings.TrayIconPinned && TrayIconPin.IsWindows11 && TrayIconPin.PromoteWin11())
+        if (!_settings.TrayIconsPinned && TrayIconPin.IsWindows11 && TrayIconPin.PromoteWin11(_settings.ShowPercentIcon ? 2 : 1))
         {
-            _settings.TrayIconPinned = true; // Windows 11 creates our entry a moment after the icon first appears
+            _settings.TrayIconsPinned = true; // Windows 11 creates our entry a moment after the icon first appears
             SettingsStore.Save(_settings);
         }
 
         _ = BackgroundUpdateCheckAsync();
         _status.Text = step.Status;
         _icon.Text = Truncate("ChargeGuard: " + step.Status, 127);
-        _icon.Icon = IconFactory.For(step.Snapshot, step.Decision, _settings.ShowPercentOnIcon);
+        _icon.Icon = IconFactory.For(step.Snapshot, step.Decision);
+        if (_settings.ShowPercentIcon && step.Snapshot.Percent is int pct)
+        {
+            _pctIcon.Text = _icon.Text;
+            _pctIcon.Icon = IconFactory.Number(pct, step.Snapshot.Charging);
+        }
 
         switch (step.Prompt)
         {
@@ -197,12 +207,13 @@ internal sealed class TrayApp : ApplicationContext
         // hidden so Explorer is not restarted twice.
         exit.Click += (_, _) => { if (_settings.HideWindowsBatteryIcon) SystemBatteryIcon.SetHidden(false); ExitThread(); };
 
-        var showPercent = new ToolStripMenuItem("Show percentage on the icon") { Checked = _settings.ShowPercentOnIcon };
+        var showPercent = new ToolStripMenuItem("Show percentage next to the icon") { Checked = _settings.ShowPercentIcon };
         showPercent.Click += (_, _) =>
         {
-            _settings.ShowPercentOnIcon = !_settings.ShowPercentOnIcon;
-            showPercent.Checked = _settings.ShowPercentOnIcon;
+            _settings.ShowPercentIcon = !_settings.ShowPercentIcon;
+            showPercent.Checked = _settings.ShowPercentIcon;
             SettingsStore.Save(_settings);
+            _pctIcon.Visible = _settings.ShowPercentIcon;
             Tick();
         };
 
@@ -220,7 +231,7 @@ internal sealed class TrayApp : ApplicationContext
         _forceDischarge.ToolTipText = "Use the battery even with the charger connected (only on laptops that support it).";
         autostart.ToolTipText = "Start ChargeGuard when you sign in, with the rights it needs to talk to the firmware.";
         hideWinIcon.ToolTipText = "Hide the Windows battery icon so only ChargeGuard's percentage shows. It comes back on Exit or uninstall.";
-        showPercent.ToolTipText = "Show the percentage on the tray icon. Untick it to see the battery face instead.";
+        showPercent.ToolTipText = "Show the battery percentage as a second icon next to the face. Untick it to hide the number.";
         smcWrites.ToolTipText = "Mac only: let ChargeGuard write the charge limit into the SMC. Needed once on Boot Camp Macs.";
         restore.ToolTipText = "Put the firmware back to charging to 100 % and pause limiting.";
         _elevate.ToolTipText = "Restart ChargeGuard with administrator rights so it can control charging.";
@@ -425,20 +436,20 @@ internal sealed class TrayApp : ApplicationContext
         {
             bool hide = _settings.HideWindowsBatteryIcon && !SystemBatteryIcon.IsHidden;
             bool pin = false;
-            if (!_settings.TrayIconPinned)
+            if (!_settings.TrayIconsPinned)
             {
-                if (TrayIconPin.IsWindows11) _settings.TrayIconPinned = TrayIconPin.PromoteWin11();
+                if (TrayIconPin.IsWindows11) _settings.TrayIconsPinned = TrayIconPin.PromoteWin11(_settings.ShowPercentIcon ? 2 : 1);
                 else
                 {
-                    var state = TrayIconPin.Win10State();
-                    if (state == true) _settings.TrayIconPinned = true;
+                    var state = TrayIconPin.Win10State(_settings.ShowPercentIcon ? 2 : 1);
+                    if (state == true) _settings.TrayIconsPinned = true;
                     pin = state == false;
                 }
             }
             if (hide || pin)
             {
                 if (hide) SystemBatteryIcon.WritePolicy(true);
-                SystemBatteryIcon.RestartExplorer(() => { if (pin) _settings.TrayIconPinned = TrayIconPin.PinWin10(); });
+                SystemBatteryIcon.RestartExplorer(() => { if (pin) _settings.TrayIconsPinned = TrayIconPin.PinWin10(); });
             }
             SettingsStore.Save(_settings);
         }
@@ -475,11 +486,14 @@ internal sealed class TrayApp : ApplicationContext
     private bool _checking;
     private DateTime _nextRetryUtc;
 
-    /// <summary>Discreet check at start-up and then every hour, no notification; a red dot marks the menu item.</summary>
+    /// <summary>
+    /// Discreet check at start-up and then once a day, no notification; a red dot marks the menu item.
+    /// Each check is one small HTTPS request to GitHub (a few KB).
+    /// </summary>
     private async Task BackgroundUpdateCheckAsync()
     {
         if (_checking || _pendingUpdate is not null || DateTime.UtcNow < _nextRetryUtc) return;
-        if (_settings.LastUpdateCheckUtc is DateTime last && DateTime.UtcNow - last < TimeSpan.FromHours(1)) return;
+        if (_settings.LastUpdateCheckUtc is DateTime last && DateTime.UtcNow - last < TimeSpan.FromDays(1)) return;
         _checking = true;
         try
         {
@@ -491,7 +505,7 @@ internal sealed class TrayApp : ApplicationContext
         catch (Exception e)
         {
             Log.Write("monthly update check failed: " + e.Message);
-            _nextRetryUtc = DateTime.UtcNow.AddHours(1); // offline or GitHub unreachable: try again later
+            _nextRetryUtc = DateTime.UtcNow.AddHours(6); // offline or GitHub unreachable: try again later
         }
         finally { _checking = false; }
     }
@@ -549,7 +563,10 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task InstallUpdateAsync(Updater.Release r)
     {
-        string notes = r.Notes.Length > 800 ? r.Notes[..800] + "…" : r.Notes;
+        string notes = r.Notes;
+        int guide = notes.IndexOf("## Which file do I need?", StringComparison.Ordinal);
+        if (guide > 0) notes = notes[..guide].TrimEnd('-', ' ', '\r', '\n'); // the download guide is for the web page only
+        if (notes.Length > 800) notes = notes[..800] + "…";
         var answer = MessageBox.Show(
             $"Install ChargeGuard {r.Tag}? (you have {Updater.CurrentVersion})\n\n{notes}\n\nChargeGuard will restart.",
             "ChargeGuard update", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
@@ -601,6 +618,8 @@ internal sealed class TrayApp : ApplicationContext
         _controller.Backend.Dispose();
         _icon.Visible = false;
         _icon.Dispose();
+        _pctIcon.Visible = false;
+        _pctIcon.Dispose();
         Log.Write("exit");
         base.ExitThreadCore();
     }

@@ -47,12 +47,12 @@ public sealed class ChargeSettings
     public bool HideIconDefaultApplied { get; set; }
 
     /// <summary>True once ChargeGuard's tray icon was set to always show; afterwards the user's own choice is respected.</summary>
-    public bool TrayIconPinned { get; set; }
+    public bool TrayIconsPinned { get; set; }
 
-    /// <summary>Show the battery percentage on the tray icon instead of the face.</summary>
-    public bool ShowPercentOnIcon { get; set; } = true;
+    /// <summary>Show a second tray icon with the battery percentage next to the face icon.</summary>
+    public bool ShowPercentIcon { get; set; } = true;
 
-    /// <summary>When ChargeGuard last asked GitHub for updates (at start-up and then every hour).</summary>
+    /// <summary>When ChargeGuard last asked GitHub for updates (at start-up and then once a day).</summary>
     public DateTime? LastUpdateCheckUtc { get; set; }
 
     /// <summary>Newest version found by the last check, so the red dot survives restarts.</summary>

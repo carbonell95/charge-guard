@@ -20,31 +20,34 @@ internal static class TrayIconPin
 
     private static string ExeName => Path.GetFileName(Environment.ProcessPath ?? "ChargeGuard.exe");
 
-    /// <summary>Windows 11. Returns true once our entry exists (and is now promoted).</summary>
-    public static bool PromoteWin11()
+    /// <summary>Windows 11. Returns true once all <paramref name="expectedIcons"/> of our entries exist (and are now promoted).</summary>
+    public static bool PromoteWin11(int expectedIcons)
     {
         using var root = Registry.CurrentUser.OpenSubKey(Win11Key);
         if (root is null) return false;
-        bool found = false;
+        int found = 0;
         foreach (var name in root.GetSubKeyNames())
         {
             using var k = Registry.CurrentUser.OpenSubKey($@"{Win11Key}\{name}", writable: true);
             if (k?.GetValue("ExecutablePath") is not string path || !IsOurs(path)) continue;
-            found = true;
+            found++;
             if (k.GetValue("IsPromoted") is int v && v == 1) continue;
             k.SetValue("IsPromoted", 1, RegistryValueKind.DWord);
             Log.Write("tray icon promoted (Windows 11)");
         }
-        return found;
+        return found >= expectedIcons;
     }
 
-    /// <summary>Windows 10: null = no entry yet, true = already shown, false = needs the Explorer-stopped edit.</summary>
-    public static bool? Win10State()
+    /// <summary>
+    /// Windows 10: null = not all of our icons have an entry yet, true = all shown,
+    /// false = needs the Explorer-stopped edit.
+    /// </summary>
+    public static bool? Win10State(int expectedIcons)
     {
         var data = ReadStreams();
         if (data is null) return null;
         var mine = OurRecords(data).ToList();
-        if (mine.Count == 0) return null;
+        if (mine.Count < expectedIcons) return null;
         return mine.All(o => data[o + VisibilityOffset] == 2);
     }
 
