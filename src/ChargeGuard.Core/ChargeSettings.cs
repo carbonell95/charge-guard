@@ -52,7 +52,7 @@ public sealed class ChargeSettings
     /// <summary>Show a second tray icon with the battery percentage next to the face icon.</summary>
     public bool ShowPercentIcon { get; set; } = true;
 
-    /// <summary>When ChargeGuard last asked GitHub for updates (at start-up and then once a day).</summary>
+    /// <summary>When ChargeGuard last asked GitHub for updates (at most once every 30 days).</summary>
     public DateTime? LastUpdateCheckUtc { get; set; }
 
     /// <summary>Newest version found by the last check, so the red dot survives restarts.</summary>

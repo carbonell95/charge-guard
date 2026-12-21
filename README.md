@@ -23,7 +23,7 @@ Noteworthy features of ChargeGuard:
 * Shows the battery's own gauge percentage (the one the limit uses), not the Boot Camp driver's estimate
 * A tray icon with a face for every 10 % band, from a big grin to a sweating, suffering battery at 20 %, and the percentage right next to it (can be hidden)
 * Hides the Windows battery icon while it runs, and brings it back on Exit or uninstall
-* Discreet self-updates (checked at start-up and once a day; a red dot marks a new version) with SHA-256 verification and a progress window
+* Discreet self-updates (checked once a month; a red dot marks a new version) with SHA-256 verification and a progress window
 * A short description of every menu option when you rest the mouse on it
 * Real installer and portable build, start with Windows, diagnostics report for new hardware
 * The limit lives in the firmware: it keeps protecting the battery even when ChargeGuard is closed
@@ -75,6 +75,12 @@ Get the latest version from the [Releases page](https://github.com/carbonell95/c
 
 In short: **`ChargeGuard-Setup.exe`** for almost everyone, **`ChargeGuard.exe`** if you'd rather not install.
 ChargeGuard updates itself afterwards, so you only download once. Every release page repeats this guide.
+
+**What is the portable version?** A copy of ChargeGuard that runs straight from its file, like opening a
+document: nothing is installed, and deleting the file removes it. It suits people who can't or don't want to
+install programs (for example on a work computer), who want to try ChargeGuard first, or who carry their tools
+on a USB stick. Everyone else should use the installer.
+
 
 ## Getting started
 

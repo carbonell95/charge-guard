@@ -58,7 +58,6 @@ internal sealed class TrayApp : ApplicationContext
         if (_settings.UpdateAvailableTag is string tag && Version.TryParse(tag.TrimStart('v'), out var v) && v > Updater.CurrentVersion)
             MarkUpdateAvailable(tag);
         else if (_settings.UpdateAvailableTag is not null) { _settings.UpdateAvailableTag = null; SettingsStore.Save(_settings); }
-        _settings.LastUpdateCheckUtc = null; // always check once at start-up
         _ = BackgroundUpdateCheckAsync();
     }
 
@@ -487,13 +486,13 @@ internal sealed class TrayApp : ApplicationContext
     private DateTime _nextRetryUtc;
 
     /// <summary>
-    /// Discreet check at start-up and then once a day, no notification; a red dot marks the menu item.
+    /// Discreet check at most once every 30 days, no notification; a red dot marks the menu item.
     /// Each check is one small HTTPS request to GitHub (a few KB).
     /// </summary>
     private async Task BackgroundUpdateCheckAsync()
     {
         if (_checking || _pendingUpdate is not null || DateTime.UtcNow < _nextRetryUtc) return;
-        if (_settings.LastUpdateCheckUtc is DateTime last && DateTime.UtcNow - last < TimeSpan.FromDays(1)) return;
+        if (_settings.LastUpdateCheckUtc is DateTime last && DateTime.UtcNow - last < TimeSpan.FromDays(30)) return;
         _checking = true;
         try
         {
